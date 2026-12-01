@@ -8,6 +8,7 @@ import {
   Folder,
   House,
   Kanban,
+  Link2,
   ListChecks,
   MessageSquare,
   Plus,
@@ -38,6 +39,7 @@ const TABS: { to: string; label: string; icon: LucideIcon; action?: string; acti
   { to: 'files', label: '자료', icon: Folder, action: '자료 올리기' },
   { to: 'reports', label: '주간 보고', icon: ClipboardCheck, subtitle: '주간 보고 · 참여자가 이 프로젝트 칸에 쓴 내용' },
   { to: 'settings', label: '설정', icon: Settings, subtitle: '설정 · 프로젝트 관리자만 바꿀 수 있어요' },
+  { to: 'linked-services', label: '연동 서비스', icon: Link2 },
 ]
 
 /** 프로젝트 안 화면 공통: 제목 + 탭 */

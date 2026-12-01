@@ -28,7 +28,7 @@ import { MinutesPage } from './pages/projects/MinutesPage'
 import { MinuteListPage } from './pages/projects/MinuteListPage'
 import { PoliciesPage } from './pages/projects/PoliciesPage'
 import { MinuteWritePage } from './pages/projects/MinuteWritePage'
-import { ProjectSettingsPage } from './pages/projects/ProjectSettingsPage'
+import { ProjectLinkedServicesPage, ProjectSettingsPage } from './pages/projects/ProjectSettingsPage'
 import { WeeklyReportPage } from './pages/reports/WeeklyReportPage'
 import { LedgerPage } from './pages/ledger/LedgerPage'
 import { SearchPage } from './pages/search/SearchPage'
@@ -106,6 +106,7 @@ const router = createBrowserRouter([
           { path: 'files', element: <ProjectFilesPage /> },
           { path: 'reports', element: <ProjectReportsPage /> },
           { path: 'settings', element: <ProjectSettingsPage /> },
+          { path: 'linked-services', element: <ProjectLinkedServicesPage /> },
         ],
       },
       { path: '/reports', element: <WeeklyReportPage /> },
