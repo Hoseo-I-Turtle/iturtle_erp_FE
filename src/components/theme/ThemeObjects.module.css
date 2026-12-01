@@ -78,17 +78,10 @@
   z-index: -1;
   overflow: hidden;
 }
-.snow {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 12px;
-  background:
-    radial-gradient(40px 10px at 12% 100%, #fff 98%, transparent),
-    radial-gradient(54px 12px at 38% 100%, #fff 98%, transparent),
-    radial-gradient(46px 9px at 64% 100%, #fff 98%, transparent),
-    radial-gradient(60px 12px at 90% 100%, #fff 98%, transparent);
+.homeBottom {
+  position: relative;
+  inset: auto;
+  height: clamp(86px, 18vw, 138px);
 }
 
 /* 글자를 가릴 수 있는 큰 그림은 넓은 화면에서만 */

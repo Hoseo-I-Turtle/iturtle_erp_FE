@@ -1141,13 +1141,14 @@ export function MouseEffects() {
       }
       particles = particles.filter((p) => p.life < p.max && p.y < h + 20)
       for (const p of particles) {
-        // 떨어지는 눈: 아래에 있는 카드 윗변(또는 화면 바닥)에 닿으면 그 자리에 쌓인다
+        // 떨어지는 눈은 카드 윗변에 쌓이고 화면 바닥으로는 지나간다.
         // 창이 열려 있으면 쌓이지 않고 그대로 지나간다. 덮인 칸에도 쌓이지 않는다
         if (piling && !modal && p.kind === 'snow') {
           const nx = p.x + p.vx
           const ny = p.y + p.vy + (p.g ?? 0)
           let hit: { r: LedgeRect; i: number; y: number } | undefined
           for (const r of rects) {
+            if (!r.ledge.el) continue
             const x = nx - r.left
             if (x < 0 || x > r.width) continue
             const i = binAt(r, x)
