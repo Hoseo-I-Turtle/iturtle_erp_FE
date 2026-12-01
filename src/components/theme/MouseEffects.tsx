@@ -38,7 +38,7 @@ const MELT_AFTER_MS = 15000 // 마지막으로 눈이 내린 뒤 이만큼 지�
 const MELT_PER_FRAME = 0.012
 const ROLL_MIN_DEPTH = 6 // 이만큼 쌓인 곳을 누르고 끌어야 눈덩이가 생긴다
 const BALL_START_R = 4
-const BALL_MAX_R = 26
+const BALL_MAX_R = 130
 const SNOWMAN_MIN_R = 10 // 이 크기 이상인 눈덩이 둘을 합치면 눈사람
 const SLOPE_G = 0.45 // 경사면에서 눈덩이를 끌어내리는 힘
 const ROLL_FRICTION = 0.93
@@ -61,10 +61,14 @@ type Snowman = {
   hy: number
   vy: number
   /** 만들어지거나 단이 추가된 시각(ms) — 완성 직후 표정 전환용 */
-  bornAt: number
   /** 다음 눈 깜빡임 시각(ms) */
   nextBlinkAt: number
+  mouthCurve: number
+  accessory: SnowmanAccessory | null
 }
+
+const SNOWMAN_ACCESSORIES = ['hat', 'scarf', 'branches', null] as const
+type SnowmanAccessory = NonNullable<(typeof SNOWMAN_ACCESSORIES)[number]>
 const BALL_BREAK_V = 9 // 이 속도(px/프레임) 이상으로 떨어지면 눈덩이가 부서진다 (≈ 80px 넘게 떨어졌을 때)
 const SNOWMAN_BREAK_V = 11 // 눈사람은 이 속도 이상이면 눈덩이로 흩어진다
 const CHUNK_G = 0.28
@@ -171,8 +175,8 @@ type CardSnow = {
   positioned: boolean
 }
 
-const SNOW_PAD_TOP = BALL_MAX_R * 6
-const SNOW_PAD_BOTTOM = BALL_MAX_R + 6
+const SNOW_PAD_TOP = 156
+const SNOW_PAD_BOTTOM = 32
 
 function removeCardSnow(el: HTMLElement, snow: CardSnow) {
   snow.canvas.remove()
@@ -378,6 +382,7 @@ function spawnFx(fx: Fx): Particle[] {
  * 눈덩이가 지나간 자리의 눈을 깎는다: 바닥에 닿는 너비(반지름의 0.7배 양쪽) 안의 칸마다, 움직인 거리만큼 눈을 걷어 낸다.
  * 걷어 낸 눈만큼 눈덩이가 커진다 (넓이로 더해서 크기가 너무 빨리 늘지 않게). 돌려준 값 = 새 반지름
  */
+//@gaeul2854
 function eatSnow(hs: number[], x: number, r: number, dist: number) {
   const from = Math.floor((x - r * 0.7) / BIN)
   const to = Math.floor((x + r * 0.7) / BIN)
@@ -413,7 +418,6 @@ function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
     ctx.stroke()
   }
 }
-type FaceMood = 'pop' | 'happy' | 'blink' | 'idle'
 
 /** 눈사람 질량중심 높이(comUp), 전체 높이(height), 질량정규화 관성모멘트(ig = I_cm / M) */
 function manMassProps(parts: number[]) {
@@ -440,31 +444,15 @@ function manMassProps(parts: number[]) {
   return { comUp, height, ig: mass > 0 ? iCm / mass : 100 }
 }
 
-/** 눈사람 머리: 생성 직후 놀람(• o •) → 포근한 눈웃음(^ ◡ ^) → 기본 단추 미소(• ◡ •) + 볼터치 */
-function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, lx = 0, ly = 0, tilt = 0, mood: FaceMood = 'idle') {
+/** 눈사람 머리: 조약돌 입과 마우스를 따라가는 눈동자 */
+//@gaeul2854
+function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, lx: number, ly: number, tilt: number, blinking: boolean, mouthCurve: number) {
   ctx.save()
   ctx.translate(x, y)
   if (tilt !== 0) ctx.rotate(tilt)
 
-  // 은은한 볼터치 (완성 직후 눈웃음 때 조금 더 선명)
-  ctx.fillStyle = mood === 'happy' ? 'rgba(255, 132, 148, 0.5)' : 'rgba(255, 132, 148, 0.28)'
-  for (const dx of [-0.46, 0.46]) {
-    ctx.beginPath()
-    ctx.ellipse(dx * r, r * 0.17, Math.max(1.4, r * 0.17), Math.max(1.0, r * 0.11), 0, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
   // 눈
-  if (mood === 'happy') {
-    ctx.strokeStyle = '#1f2328'
-    ctx.lineWidth = Math.max(1.2, r * 0.095)
-    ctx.lineCap = 'round'
-    for (const dx of [-0.34, 0.34]) {
-      ctx.beginPath()
-      ctx.arc(dx * r, -r * 0.1, Math.max(1.5, r * 0.14), Math.PI * 1.15, Math.PI * 1.85)
-      ctx.stroke()
-    }
-  } else if (mood === 'blink') {
+  if (blinking) {
     ctx.strokeStyle = '#1f2328'
     ctx.lineWidth = Math.max(1.1, r * 0.085)
     ctx.lineCap = 'round'
@@ -476,7 +464,7 @@ function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
     }
   } else {
     // 눈동자는 마우스 쪽을 본다 (lx, ly: -1 ~ 1, 로컬 회전 반영)
-    const eyeR = Math.max(1.2, r * (mood === 'pop' ? 0.13 : 0.115))
+    const eyeR = Math.max(1.2, r * 0.115)
     for (const dx of [-0.35, 0.35]) {
       const ex = dx * r + lx * r * 0.07
       const ey = -r * 0.15 + ly * r * 0.07
@@ -484,13 +472,6 @@ function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
       ctx.beginPath()
       ctx.arc(ex, ey, eyeR, 0, Math.PI * 2)
       ctx.fill()
-      // 작은 흰 하이라이트 1점
-      if (eyeR >= 1.5) {
-        ctx.fillStyle = '#ffffff'
-        ctx.beginPath()
-        ctx.arc(ex - eyeR * 0.3, ey - eyeR * 0.3, Math.max(0.55, eyeR * 0.32), 0, Math.PI * 2)
-        ctx.fill()
-      }
     }
   }
 
@@ -503,31 +484,76 @@ function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.closePath()
   ctx.fill()
 
-  // 입
-  if (mood === 'pop') {
-    ctx.fillStyle = '#1f2328'
+  // 조약돌 다섯 개로 만든 입
+  ctx.fillStyle = '#1f2328'
+  for (let k = -2; k <= 2; k++) {
     ctx.beginPath()
-    ctx.arc(0, r * 0.43, Math.max(1.2, r * 0.105), 0, Math.PI * 2)
+    ctx.arc(k * r * 0.135, r * (0.43 + mouthCurve * (0.048 - k * k * 0.024)), Math.max(0.8, r * 0.052), 0, Math.PI * 2)
     ctx.fill()
-  } else if (mood === 'happy') {
-    ctx.strokeStyle = '#1f2328'
-    ctx.lineWidth = Math.max(1.1, r * 0.085)
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.arc(0, r * 0.29, Math.max(2, r * 0.25), Math.PI * 0.2, Math.PI * 0.8)
-    ctx.stroke()
-  } else {
-    // 클래식 조약돌 미소 (양끝이 위로 올라간 웃는 곡선)
-    ctx.fillStyle = '#1f2328'
-    for (let k = -2; k <= 2; k++) {
-      ctx.beginPath()
-      ctx.arc(k * r * 0.135, r * 0.48 - k * k * r * 0.024, Math.max(0.8, r * 0.052), 0, Math.PI * 2)
-      ctx.fill()
-    }
   }
 
   ctx.restore()
 }
+//@gaeul2854
+function drawSnowmanAccessory(ctx: CanvasRenderingContext2D, part: { x: number; y: number; r: number }, tilt: number, accessory: SnowmanAccessory) {
+  ctx.save()
+  ctx.translate(part.x, part.y)
+  ctx.rotate(tilt)
+  const r = part.r
+
+  switch (accessory) {
+    case 'hat':
+      ctx.fillStyle = '#252932'
+      ctx.fillRect(-r * 0.49, -r * 1.58, r * 0.98, r * 0.66)
+      ctx.fillStyle = '#a62431'
+      ctx.fillRect(-r * 0.49, -r * 1.1, r * 0.98, r * 0.16)
+      ctx.fillStyle = '#252932'
+      ctx.fillRect(-r * 0.72, -r * 0.96, r * 1.44, r * 0.17)
+      break
+    case 'scarf':
+      ctx.translate(0, r * 0.8)
+      ctx.scale(1.3, 1.3)
+      ctx.translate(0, -r * 0.8)
+      ctx.fillStyle = '#a62431'
+      ctx.beginPath()
+      ctx.moveTo(r * 0.25, r * 0.8)
+      ctx.quadraticCurveTo(r * 0.46, r * 1.07, r * 0.52, r * 1.39 + 1)
+      ctx.lineTo(r * 0.8 + 1, r * 1.29 + 1)
+      ctx.quadraticCurveTo(r * 0.7, r * 0.97, r * 0.57, r * 0.72)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#cd3443'
+      ctx.beginPath()
+      ctx.moveTo(-r * 0.62 - 1, r * 0.65 - 1)
+      ctx.quadraticCurveTo(0, r * 0.85 - 1, r * 0.62 + 1, r * 0.65 - 1)
+      ctx.quadraticCurveTo(r * 0.71 + 1, r * 0.76, r * 0.59 + 1, r * 0.87 + 1)
+      ctx.quadraticCurveTo(0, r * 1.1 + 1, -r * 0.59 - 1, r * 0.87 + 1)
+      ctx.quadraticCurveTo(-r * 0.71 - 1, r * 0.76, -r * 0.62 - 1, r * 0.65 - 1)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#e34957'
+      ctx.beginPath()
+      ctx.ellipse(r * 0.51, r * 0.83, r * 0.16 + 0.5, r * 0.13 + 0.5, -0.3, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    case 'branches':
+      ctx.translate(0, -r * 0.2)
+      ctx.strokeStyle = '#795037'
+      ctx.lineWidth = Math.max(1.4, r * 0.09)
+      ctx.lineCap = 'round'
+      for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(side * r * 0.79, -r * 0.12)
+        ctx.lineTo(side * r * 1.58, -r * 0.63)
+        ctx.moveTo(side * r * 1.28, -r * 0.44)
+        ctx.lineTo(side * r * 1.29, -r * 0.77)
+        ctx.stroke()
+      }
+      break
+  }
+  ctx.restore()
+}
+
 /** 눈사람 몸통 단추 */
 function drawButtons(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, tilt = 0) {
   ctx.save()
@@ -542,6 +568,7 @@ function drawButtons(ctx: CanvasRenderingContext2D, x: number, y: number, r: num
   ctx.restore()
 }
 
+//@gaeul2854
 export function MouseEffects() {
   const { active, effects, info } = useTheme()
   const ref = useRef<HTMLCanvasElement>(null)
@@ -579,6 +606,8 @@ export function MouseEffects() {
     const balls: Ball[] = []
     let skyTick = 0
     const snowmen: Snowman[] = []
+    const mouthCurves = [1, 0, -1] // 웃는 입, 일자 입, 시무룩한 입
+    let nextMouth = 0
     let grab: Ball | null = null
     let lastPX = 0
     const rectOf = (l: Ledge | null) => rects.find((r) => r.ledge === l)
@@ -741,6 +770,29 @@ export function MouseEffects() {
       vy: number
     } | null = null
 
+    const changeAccessory = (e: MouseEvent) => {
+      if (active !== 'christmas' || e.button !== 2 || modal) return
+      rects = ledgeRects(ledges, shapes, w, h, performance.now())
+      for (let i = snowmen.length - 1; i >= 0; i--) {
+        const m = snowmen[i]
+        const parts = manParts(m)
+        if (manHidden(m) || !parts?.some((p) => Math.hypot(e.clientX - p.x, e.clientY - p.y) <= p.r + 2)) continue
+        e.preventDefault()
+        const index = SNOWMAN_ACCESSORIES.indexOf(m.accessory)
+        m.accessory = SNOWMAN_ACCESSORIES[(index + 1) % SNOWMAN_ACCESSORIES.length]
+        m.wobV = 0.04
+        const head = parts[parts.length - 1]
+        for (let k = 0; k < 6 && particles.length < MAX_PARTICLES; k++) {
+          const angle = Math.PI + (k + 0.5) * Math.PI / 6
+          const dx = Math.cos(angle)
+          const dy = Math.sin(angle)
+          particles.push({ x: head.x + dx * (head.r + 3), y: head.y + dy * (head.r + 3), vx: dx * 0.75, vy: dy * 0.75, r: 2.5, life: 0, max: 18, kind: 'spark', hue: '#ffffff' })
+        }
+        if (!raf) raf = requestAnimationFrame(frame)
+        return
+      }
+    }
+
     const down = (e: PointerEvent) => {
       if (active !== 'christmas' || e.button !== 0 || modal) return
       rects = ledgeRects(ledges, shapes, w, h, performance.now())
@@ -844,7 +896,8 @@ export function MouseEffects() {
         // 굴리기: 그 자리 위를 따라 움직이며 지나간 눈을 먹고 커진다
         const r = rectOf(grab.ledge)
         if (!r) return
-        grab.x = Math.max(grab.r, Math.min(r.width - grab.r, e.clientX - r.left))
+        const inset = Math.min(grab.r, r.width / 2)
+        grab.x = Math.max(inset, Math.min(r.width - inset, e.clientX - r.left))
         grab.spin += dx / Math.max(grab.r, 1)
         if (dx !== 0) grab.r = eatSnow(grab.ledge.h, grab.x, grab.r, dx)
       } else {
@@ -901,9 +954,11 @@ export function MouseEffects() {
               hx: 0,
               hy: 0,
               vy: 0,
-              bornAt: now,
               nextBlinkAt: now + 3500 + Math.random() * 3500,
+              mouthCurve: mouthCurves[nextMouth],
+              accessory: null,
             })
+            nextMouth = (nextMouth + 1) % mouthCurves.length
             balls.splice(balls.indexOf(o), 1)
             balls.splice(balls.indexOf(b), 1)
             if (!raf) raf = requestAnimationFrame(frame)
@@ -911,14 +966,13 @@ export function MouseEffects() {
           }
         }
         for (const m of snowmen) {
-          const r = m.ledge && rectOf(m.ledge)
-          if (!r || !m.ledge || m.parts.length >= 3) continue
-          const baseY = snowTop(r, m.x)
-          const topY = baseY - m.parts.reduce((a, c) => a + c * 2 * 0.85, 0)
-          if (Math.abs(b.hx - (r.left + m.x)) < b.r + m.parts[m.parts.length - 1] && Math.abs(b.hy - topY) < b.r * 2 + 10) {
+          if (!m.ledge || m.held || manHidden(m)) continue
+          const head = manParts(m)?.at(-1)
+          if (!head) continue
+          const topY = head.y - head.r
+          if (Math.abs(b.hx - head.x) < b.r + head.r && Math.abs(b.hy - topY) < b.r * 2 + 10) {
             m.parts.push(b.r)
             m.parts.sort((a, c) => c - a)
-            m.bornAt = now
             m.nextBlinkAt = now + 3500 + Math.random() * 3500
             m.wobV += (Math.random() < 0.5 ? -1 : 1) * 0.05
             balls.splice(balls.indexOf(b), 1)
@@ -1296,7 +1350,7 @@ export function MouseEffects() {
           const p = ballPos(b)
           if (!p || b.r <= 0 || ballHidden(b)) continue
           const r = rectOf(b.ledge)
-          const overhang = r && (p.x - b.r < r.left || p.x + b.r > r.left + r.width)
+          const overhang = r && (p.x - b.r < r.left || p.x + b.r > r.left + r.width || p.y - b.r < r.top - SNOW_PAD_TOP)
           drawBall(b.held || overhang ? ctx : attachedContext(r), p.x, p.y, b.r, b.spin)
         }
         for (let i = balls.length - 1; i >= 0; i--) if (balls[i].r <= 0) balls.splice(i, 1)
@@ -1403,26 +1457,20 @@ export function MouseEffects() {
           }
           const ps = manParts(m)
           if (!ps || manHidden(m)) continue
-          // 표정 상태: 완성 직후 놀람(• o •) → 포근한 눈웃음(^ ◡ ^) → 기본 미소(• ◡ •) + 가끔 깜빡임
-          const age = now - m.bornAt
-          let mood: FaceMood = 'idle'
-          if (age < 260) {
-            mood = 'pop'
+          const blinking = now >= m.nextBlinkAt && now < m.nextBlinkAt + 140
+          if (blinking) {
             moving = true
-          } else if (age < 1500) {
-            mood = 'happy'
-            moving = true
-          } else if (now >= m.nextBlinkAt) {
-            if (now < m.nextBlinkAt + 140) {
-              mood = 'blink'
-              moving = true
-            } else {
-              m.nextBlinkAt = now + 3500 + Math.random() * 4000
-            }
+          } else if (now >= m.nextBlinkAt + 140) {
+            m.nextBlinkAt = now + 3500 + Math.random() * 4000
           }
           const r = rectOf(m.ledge)
-          const overhang = r && ps.some((p) => p.x - p.r < r.left || p.x + p.r > r.left + r.width)
+          const overhang = r && ps.some((p, i) => {
+            const accessoryPart = m.accessory === 'branches' ? ps.length - 2 : ps.length - 1
+            const radius = m.accessory && i === accessoryPart ? p.r * (m.accessory === 'scarf' ? 2 : 1.8) : p.r
+            return p.x - radius < r.left || p.x + radius > r.left + r.width || p.y - radius < r.top - SNOW_PAD_TOP
+          })
           const ctxForMan = m.held || overhang ? ctx : attachedContext(r)
+          if (m.accessory === 'branches') drawSnowmanAccessory(ctxForMan, ps[ps.length - 2], m.wob, m.accessory)
           ps.forEach((q, k) => {
             drawBall(ctxForMan, q.x, q.y, q.r, 0)
             if (k === ps.length - 1) {
@@ -1433,9 +1481,10 @@ export function MouseEffects() {
               const wy = ((mouse.y - q.y) / d) * look
               const cos = Math.cos(-m.wob)
               const sin = Math.sin(-m.wob)
-              drawFace(ctxForMan, q.x, q.y, q.r, wx * cos - wy * sin, wx * sin + wy * cos, m.wob, mood)
-            } else if (k === ps.length - 2) drawButtons(ctxForMan, q.x, q.y, q.r, m.wob)
+              drawFace(ctxForMan, q.x, q.y, q.r, wx * cos - wy * sin, wx * sin + wy * cos, m.wob, blinking, m.mouthCurve)
+            } else if (k > 0) drawButtons(ctxForMan, q.x, q.y, q.r, m.wob)
           })
+          if (m.accessory === 'hat' || m.accessory === 'scarf') drawSnowmanAccessory(ctxForMan, ps[ps.length - 1], m.wob, m.accessory)
         }
         if (grabMan) moving = true
         if (grab) moving = true
@@ -1472,6 +1521,7 @@ export function MouseEffects() {
     })
     window.addEventListener('pointermove', move, { passive: true })
     window.addEventListener('pointerdown', down)
+    window.addEventListener('contextmenu', changeAccessory)
     window.addEventListener('pointermove', drag, { passive: true })
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', up)
@@ -1481,6 +1531,7 @@ export function MouseEffects() {
     return () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerdown', down)
+      window.removeEventListener('contextmenu', changeAccessory)
       window.removeEventListener('pointermove', drag)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
