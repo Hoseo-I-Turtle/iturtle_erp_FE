@@ -1,5 +1,8 @@
-import { AlertTriangle, Check, ChevronRight, GitCommitHorizontal, LayoutGrid, Lock } from 'lucide-react'
-import { Card, Empty, SectionHead } from '../../../components/ui'
+import { AlertTriangle, Check, ChevronRight, FlaskConical, GitCommitHorizontal, LayoutGrid, Lock } from 'lucide-react'
+import { Card, SectionHead } from '../../../components/ui'
+import { api, serverRoot } from '../../../api/client'
+import { useResource } from '../../../api/useResource'
+import { getDataMode } from '../../../lib/dataMode'
 import type { HomeService } from '../../../api/projects'
 import type { ServiceCode } from '../../../mocks/projects'
 import { ServiceIcon } from '../common'
@@ -22,12 +25,11 @@ function groupByService(services: HomeService[]): Group[] {
 }
 
 /** 프로젝트 홈 · 연동 서비스: 서비스마다 칸 하나, 대상(저장소 · 작업 · 파일 · 경로)마다 누르면 새 탭으로 열리는 줄 하나 */
-export function LinkedServices({ services, manageTo }: { services: HomeService[]; manageTo: string }) {
+export function LinkedServices({ services, manageTo, projectKey }: { services: HomeService[]; manageTo: string; projectKey: string }) {
   const groups = groupByService(services)
   return (
     <Card>
       <SectionHead icon={LayoutGrid} title="연동 서비스" link={{ to: manageTo, label: '관리' }} />
-      {groups.length === 0 && <Empty>연결한 서비스가 없어요.</Empty>}
       {groups.map((g) => (
         <section key={g.code} className={s.group} aria-label={g.name}>
           <header className={s.head}>
@@ -43,7 +45,34 @@ export function LinkedServices({ services, manageTo }: { services: HomeService[]
           ))}
         </section>
       ))}
+      <QaService projectKey={projectKey} />
     </Card>
+  )
+}
+
+export function QaService({ projectKey }: { projectKey: string }) {
+  const projects = useResource(
+    'qa-projects',
+    () => [{ projectKey: 'DEFME' }],
+    () => api<{ projectKey: string }[]>('/qa/projects'),
+  )
+  const connected = !projects.loading && !projects.error && projects.data?.some((project) => project.projectKey === projectKey)
+  const qaRoot = getDataMode() === 'live' ? serverRoot().replace(/\/$/, '') : 'https://lab.iturtle.win'
+  return (
+    <section className={s.group} aria-label="QA 서버">
+      <header className={s.head}>
+        <span className={s.badge}><FlaskConical size={16} /></span>
+        <strong className={s.name}>QA 서버</strong>
+      </header>
+      {connected ? (
+        <a className={`${s.row} ${s.link}`} href={`${qaRoot}/qa/projects/${encodeURIComponent(projectKey)}`} target="_blank" rel="noopener noreferrer">
+          <span className={s.target}>QA 프로젝트 열기</span>
+          <ChevronRight size={16} className={s.chev} aria-hidden />
+        </a>
+      ) : (
+        <div className={s.row}>{projects.loading ? '연결 확인 중…' : projects.error ? '연결을 확인하지 못했어요.' : '연결된 QA 프로젝트가 없어요.'}</div>
+      )}
+    </section>
   )
 }
 

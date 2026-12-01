@@ -105,7 +105,7 @@ function ProjectHomeView({ d }: { d: ProjectHome }) {
       }
       side={
         <>
-          <LinkedServices services={d.services} manageTo={`${base}/settings?tab=links`} />
+          <LinkedServices services={d.services} manageTo={`${base}/linked-services`} projectKey={p.projectKey} />
 
           <Card>
             <SectionHead icon={Shield} title="프로젝트 서비스 권한" link={{ to: `${base}/settings?tab=service`, label: '설정' }} />

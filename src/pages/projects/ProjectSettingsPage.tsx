@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Check, Clock } from 'lucide-react'
-import { Button, Loadable, Note } from '../../components/ui'
+import { Button, Card, Loadable, Note } from '../../components/ui'
+import { QaService } from './home/LinkedServices'
 import { ApiError } from '../../api/client'
 import { whenLive } from '../../api/useResource'
 import {
@@ -50,7 +51,17 @@ export function ProjectSettingsPage() {
   )
 }
 
-/** 일반 · 참여자 · 라벨 · 보관 · 삭제 (P-3 · P-24 를 한 번 받아 패널끼리 나눠 쓴다) */
+export function ProjectLinkedServicesPage() {
+  const { key } = useParams()
+  return (
+    <div className={s.content}>
+      <Card><QaService projectKey={key ?? ''} /></Card>
+      <SettingsSection key={key} projectKey={key ?? ''} menu="연동 서비스" />
+    </div>
+  )
+}
+
+/** 일반 · 참여자 · 라벨 · 연동 서비스 · 보관 · 삭제 (P-3 · P-24 를 한 번 받아 패널끼리 나눠 쓴다) */
 function SettingsSection({ projectKey, menu }: { projectKey: string; menu: SettingsMenuItem }) {
   const settings = useProjectSettings(projectKey)
   const patch = (p: Partial<ProjectSettings>) => settings.setData((prev) => ({ ...prev, ...p }))
