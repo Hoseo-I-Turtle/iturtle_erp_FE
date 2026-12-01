@@ -74,6 +74,7 @@ export function HomePage() {
           <ServiceLinksCard services={services} />
         </div>
       </div>
+      <ThemeObjects slot="homeBottom" />
     </>
   )
 }

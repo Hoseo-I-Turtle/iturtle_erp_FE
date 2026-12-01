@@ -18,6 +18,7 @@ export type ObjectSlot =
   | 'tasks' // 홈 "내 작업" 카드
   | 'schedule' // 홈 "이번 주 일정" 카드
   | 'notices' // 홈 "최근 공지" 카드
+  | 'homeBottom' // 홈 본문 아래
 
 type Placement = {
   /** 오브젝트 묶음 번호 (0 = 오브젝트 1) */
@@ -88,15 +89,10 @@ const CHRISTMAS: Placement[] = [
   { set: 0, slot: 'header', src: x('ornament_gift'), style: { left: 'calc(5% + 778px)', top: 36, transformOrigin: '24px 0', width: 62 }, sway: 14, wideOnly: true },
   { set: 0, slot: 'header', src: x('ornament_ball_right'), style: { left: 'calc(5% + 858px)', top: 40, width: 48 }, rope: { x: 29.5, top: 25 }, wideOnly: true },
 
-  // --- "꼭 확인할 것" 카드: 위아래 눈 + 우표 (트리 그림은 쓰지 않는다)
-  { set: 0, slot: 'hero', src: x('snowbank_hero_top'), style: { left: 0, top: -20, width: '100%', height: 36, clipPath: 'inset(0 12% 0 8%)' } } /* 양 끝에 같이 그려진 테이프 조각은 잘라 낸다 */,
-  { set: 0, slot: 'hero', src: x('snowbank_hero_bottom'), style: { left: 0, bottom: -6, width: '100%', height: 38 } },
-  { set: 0, slot: 'hero', src: x('stamp_tree'), style: { right: -24, top: '46%', width: 62 }, wideOnly: true },
+  // --- 홈 본문 아래: 선물 더미와 등불
+  { set: 0, slot: 'homeBottom', src: x('gift_pile_card_lantern'), style: { left: '50%', bottom: 0, width: 'min(360px, 88%)', transform: 'translateX(-50%)' } },
 
-  // --- "내 작업" 카드: 선물 더미와 등불
-  { set: 0, slot: 'tasks', src: x('gift_pile_card_lantern'), style: { right: '15%', bottom: -6, width: 'min(360px, 34%)' }, wideOnly: true },
-
-  // --- 사이드바: 선물 더미 (쌓인 눈은 아래에서 CSS 로 그린다)
+  // --- 사이드바: 선물 더미
   { set: 0, slot: 'sidebar', src: x('gift_pile_sidebar'), style: { right: 18, bottom: 168, width: 150 }, tallOnly: true },
 
   // --- 사이드바: 메뉴 글자를 피해 양옆 가장자리에 눈송이 · 반짝이
@@ -498,8 +494,6 @@ export function ThemeObjects({ slot }: { slot: ObjectSlot }) {
         TWINKLES.map((t, i) => (
           <span key={`star${i}`} className={`${s.star} ${t.big ? s.starBig : ''}`} style={{ left: t.left, top: t.top, transform: t.transform, animationDelay: `${t.delay}s`, animationDuration: `${t.dur}s` }} />
         ))}
-      {/* 사이드바 맨 아래 쌓인 눈 */}
-      {slot === 'sidebar' && active === 'christmas' && <span className={s.snow} />}
       {/* 가만히 있어도 내리는 눈 (두 겹) */}
       {slot === 'page' && active === 'christmas' && (
         <>
