@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Lock } from 'lucide-react'
 import { Button, Switch } from '../../../components/ui'
 import { PASSWORD_PATH } from '../../../api/client'
 import type { ProfileData } from '../../../api/admin'
+import { kstYmd } from '../../../api/communication'
 import s from '../ProfilePage.module.css'
 
 type Form = ProfileData['form']
@@ -21,6 +23,9 @@ type Props = {
 
 /** 바꿀 수 없는 정보 · 내가 바꿀 수 있는 정보 · 저장 */
 export function ProfileForm({ data, form, onChange, emailOk, phoneOk, dirty, saving, saveError, onSave }: Props) {
+  const [today] = useState(() => kstYmd(new Date().toISOString()))
+  const birthDateOk = !form.birthDate || (/^\d{4}-\d{2}-\d{2}$/.test(form.birthDate)
+    && form.birthDate >= '1000-01-01' && form.birthDate <= today)
   return (
     <>
       <div className={s.label}>바꿀 수 없는 정보</div>
@@ -53,6 +58,20 @@ export function ProfileForm({ data, form, onChange, emailOk, phoneOk, dirty, sav
         </label>
       </div>
       <label className={s.field}>
+        생년월일 (선택)
+        <input
+          className={birthDateOk ? s.input : `${s.input} ${s.invalid}`}
+          type="date"
+          min="1000-01-01"
+          max={today}
+          value={form.birthDate}
+          onChange={(e) => onChange({ ...form, birthDate: e.target.value })}
+        />
+        <small className={birthDateOk ? s.hint : s.err}>
+          {birthDateOk ? '구성원 캘린더에 이름과 생일(월·일)이 표시돼요. 날짜를 지우면 표시가 사라져요.' : '올바른 생년월일을 입력해 주세요'}
+        </small>
+      </label>
+      <label className={s.field}>
         소개
         <input className={s.input} maxLength={200} value={form.intro} onChange={(e) => onChange({ ...form, intro: e.target.value })} />
         <small className={s.hint}>{form.intro.length} / 200자 · 구성원 목록 카드에 보여요</small>
@@ -63,7 +82,7 @@ export function ProfileForm({ data, form, onChange, emailOk, phoneOk, dirty, sav
           <Lock size={16} /> 비밀번호 바꾸기
         </Link>
         {saveError && <small className={s.err}>{saveError}</small>}
-        <Button icon={Check} onClick={onSave} disabled={!dirty || !emailOk || !phoneOk || saving}>
+        <Button icon={Check} onClick={onSave} disabled={!dirty || !emailOk || !phoneOk || !birthDateOk || saving}>
           {dirty ? '저장' : '저장됨'}
         </Button>
       </div>

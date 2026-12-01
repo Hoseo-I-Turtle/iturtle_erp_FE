@@ -1,8 +1,8 @@
 import { KIND_META, LAYER_META, type CalEvent } from '../../../mocks/calendar'
 
-/** 일정 칩 색 — 공용은 종류 색, 나머지는 레이어 색 */
+/** 공용 일정과 생일은 종류 색, 나머지는 레이어 색 */
 export function chipStyle(e: CalEvent) {
-  if (e.layer === 'public') {
+  if (e.layer === 'public' || e.kind === 'birthday') {
     const c = KIND_META[e.kind].color
     return { background: `color-mix(in srgb, ${c} 16%, transparent)`, color: c }
   }
@@ -11,7 +11,7 @@ export function chipStyle(e: CalEvent) {
   return { background: '#eef2f6', color: 'var(--text-muted)' }
 }
 export function barColor(e: CalEvent) {
-  return e.layer === 'public' ? KIND_META[e.kind].color : LAYER_META[e.layer].color
+  return e.layer === 'public' || e.kind === 'birthday' ? KIND_META[e.kind].color : LAYER_META[e.layer].color
 }
 export function eventMeta(e: CalEvent) {
   return [

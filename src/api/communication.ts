@@ -673,7 +673,8 @@ type OccurrenceDto = {
   attending?: boolean
   projectId?: number | null
 }
-type OccurrencesDto = { from: string; to: string; occurrences: OccurrenceDto[] }
+type BirthdayDto = { memberId: number; name: string; date: string }
+type OccurrencesDto = { from: string; to: string; occurrences: OccurrenceDto[]; birthdays?: BirthdayDto[] }
 
 // 공통코드 CALENDAR_EVENT_TYPE 의 상세 코드 (백엔드 migration V20261118_09). 관리 화면에서 더한 코드는 '행사' 로 그린다
 const EVENT_KIND: Record<string, EventKind> = {
@@ -714,8 +715,11 @@ function occToCalEvents(o: OccurrenceDto): CalEvent[] {
  * CL-1 일정 조회 (from · to 는 'YYYY-MM-DD', 최대 92일). layers 는 쉼표 목록.
  * attendingOnly 를 보내면 내 설정(sharedScope)보다 앞선다
  */
-const fetchOccurrences = (from: string, to: string, layers = 'SHARED,PERSONAL,MEMBER_SHARED', attendingOnly = false) =>
-  api<OccurrencesDto>('/calendar-events', { query: { from, to, layers, attendingOnly } }).then((r) => r.occurrences)
+const fetchCalendarRange = (from: string, to: string, layers = 'SHARED,PERSONAL,MEMBER_SHARED', attendingOnly = false) =>
+  api<OccurrencesDto>('/calendar-events', { query: { from, to, layers, attendingOnly } })
+
+const fetchOccurrences = (from: string, to: string, layers: string, attendingOnly: boolean) =>
+  fetchCalendarRange(from, to, layers, attendingOnly).then((r) => r.occurrences)
 
 type TaskCardDto = {
   taskId: number
@@ -752,8 +756,8 @@ export function useCalendarEvents(from: string, to: string) {
     ['calendar-events', from, to],
     () => mockEvents,
     async () => {
-      const [occ, tasks, milestones] = await Promise.all([
-        fetchOccurrences(from, to),
+      const [calendar, tasks, milestones] = await Promise.all([
+        fetchCalendarRange(from, to),
         api<TaskListDto>('/tasks', { query: { mine: true, dueFrom: from, dueTo: to, sort: 'dueOn', size: 100 } }),
         api<MilestoneDueDto>('/milestones', { query: { dueFrom: from, dueTo: to } }),
       ])
@@ -768,7 +772,14 @@ export function useCalendarEvents(from: string, to: string) {
         layer: 'task',
         note: `마일스톤 · ${m.project.name}`,
       }))
-      return [...occ.flatMap(occToCalEvents), ...taskEvents, ...msEvents]
+      const birthdays: CalEvent[] = (calendar.birthdays ?? []).map(({ memberId, name, date }) => ({
+        id: `birthday-${memberId}-${date}`,
+        date,
+        title: `${name} 생일`,
+        kind: 'birthday',
+        layer: 'member',
+      }))
+      return [...calendar.occurrences.flatMap(occToCalEvents), ...birthdays, ...taskEvents, ...msEvents]
     },
   )
 }

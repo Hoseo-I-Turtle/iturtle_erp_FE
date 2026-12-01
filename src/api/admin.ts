@@ -1152,7 +1152,7 @@ export const removeFromOrg = (c: CleanupItem) =>
 
 /* ---------- 내 프로필 (10-member 1-1~1-4, 7-1 / 50-infra G-1 · G-3 · G-5 / 20-communication NT-4 · 5) ---------- */
 
-export type ProfileForm = { email: string; phone: string; phonePublic: boolean; intro: string }
+export type ProfileForm = { email: string; phone: string; phonePublic: boolean; intro: string; birthDate: string }
 export type NotiPref = { key: string; label: string; locked: boolean; enabled: boolean }
 export type ProfileData = {
   memberId: number
@@ -1183,6 +1183,7 @@ type MeDto = {
   phonePublic: boolean
   intro: string | null
   photoUrl: string | null
+  birthDate?: string | null
 }
 type LevelDto = { enabled: boolean; level: string; source: string; expiresAt: string | null }
 type ServiceAccessDto = {
@@ -1200,7 +1201,13 @@ const MOCK_PREFS: NotiPref[] = [
   { key: 'noticeComment', label: '댓글 (공지 · 보고 · 정책)', locked: false, enabled: false },
   { key: 'ledger', label: '회계 장부', locked: false, enabled: true },
 ]
-const toForm = (m: MeDto): ProfileForm => ({ email: m.email ?? '', phone: m.phone ?? '', phonePublic: m.phonePublic, intro: m.intro ?? '' })
+const toForm = (m: MeDto): ProfileForm => ({
+  email: m.email ?? '',
+  phone: m.phone ?? '',
+  phonePublic: m.phonePublic,
+  intro: m.intro ?? '',
+  birthDate: m.birthDate ?? '',
+})
 const toPrefs = (n: NotiSettingsDto): NotiPref[] => n.groups.map((g) => ({ key: g.group, label: g.label, locked: g.mandatory, enabled: g.enabled }))
 const orgLabel = (a: NonNullable<GithubAccountDto>) =>
   a.orgStatus === 'MEMBER'
@@ -1223,7 +1230,7 @@ export function useMyProfile() {
         typeLabel: MEMBER_TYPE_NAME[me.memberType],
         joinedAt: me.joinedAt,
         photoUrl: mockMyPhotoUrl(),
-        form: { email: me.email ?? '', phone: '010-9876-5432', phonePublic: false, intro: me.intro },
+        form: { email: me.email ?? '', phone: '010-9876-5432', phonePublic: false, intro: me.intro, birthDate: '' },
         labRoles: ['penpot-member'],
         projectPerms: [
           { name: 'DEFME 백엔드', vault: 'Vault 쓰기', jenkins: 'Jenkins 빌드' },
@@ -1262,15 +1269,16 @@ export function useMyProfile() {
   )
 }
 
-/** 1-2 내 연락 정보 · 소개 — 바뀐 칸만 보내고 빈 값은 null(지움) */
+/** 1-2 내 연락 정보 · 소개 · 생년월일 — 바뀐 칸만 보내고 빈 값은 null(지움) */
 export function saveMyProfile(form: ProfileForm, saved: ProfileForm) {
   const body: Record<string, string | boolean | null> = {}
-  const text = (k: 'email' | 'phone' | 'intro') => {
+  const text = (k: 'email' | 'phone' | 'intro' | 'birthDate') => {
     if (form[k] !== saved[k]) body[k] = form[k].trim() || null
   }
   text('email')
   text('phone')
   text('intro')
+  text('birthDate')
   if (form.phonePublic !== saved.phonePublic) body.phonePublic = form.phonePublic
   return api<MeDto>('/members/me', { method: 'PATCH', body }).then(toForm)
 }
