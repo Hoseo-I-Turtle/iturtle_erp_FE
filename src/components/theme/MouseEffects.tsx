@@ -60,6 +60,10 @@ type Snowman = {
   hx: number
   hy: number
   vy: number
+  /** 만들어지거나 단이 추가된 시각(ms) — 완성 직후 표정 전환용 */
+  bornAt: number
+  /** 다음 눈 깜빡임 시각(ms) */
+  nextBlinkAt: number
 }
 const BALL_BREAK_V = 9 // 이 속도(px/프레임) 이상으로 떨어지면 눈덩이가 부서진다 (≈ 80px 넘게 떨어졌을 때)
 const SNOWMAN_BREAK_V = 11 // 눈사람은 이 속도 이상이면 눈덩이로 흩어진다
@@ -409,37 +413,133 @@ function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
     ctx.stroke()
   }
 }
-/** 눈사람 머리: 숯 눈 · 당근 코 · 입 */
-function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, lx = 0, ly = 0) {
-  // 눈동자는 마우스 쪽을 본다 (lx, ly: -1 ~ 1)
-  ctx.fillStyle = '#1f2328'
-  for (const dx of [-0.35, 0.35]) {
+type FaceMood = 'pop' | 'happy' | 'blink' | 'idle'
+
+/** 눈사람 질량중심 높이(comUp), 전체 높이(height), 질량정규화 관성모멘트(ig = I_cm / M) */
+function manMassProps(parts: number[]) {
+  let up = 0
+  let mass = 0
+  let moment = 0
+  const centers: { u: number; r: number; m: number }[] = []
+  for (const r of parts) {
+    up += r
+    const m = r * r * r // 눈덩이 구 부피 비례 질량
+    centers.push({ u: up, r, m })
+    mass += m
+    moment += m * up
+    up += r * 0.7
+  }
+  const comUp = mass > 0 ? moment / mass : 0
+  let iCm = 0
+  for (const c of centers) {
+    const du = c.u - comUp
+    iCm += c.m * (0.4 * c.r * c.r + du * du)
+  }
+  const last = centers[centers.length - 1]
+  const height = last ? last.u + last.r : 0
+  return { comUp, height, ig: mass > 0 ? iCm / mass : 100 }
+}
+
+/** 눈사람 머리: 생성 직후 놀람(• o •) → 포근한 눈웃음(^ ◡ ^) → 기본 단추 미소(• ◡ •) + 볼터치 */
+function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, lx = 0, ly = 0, tilt = 0, mood: FaceMood = 'idle') {
+  ctx.save()
+  ctx.translate(x, y)
+  if (tilt !== 0) ctx.rotate(tilt)
+
+  // 은은한 볼터치 (완성 직후 눈웃음 때 조금 더 선명)
+  ctx.fillStyle = mood === 'happy' ? 'rgba(255, 132, 148, 0.5)' : 'rgba(255, 132, 148, 0.28)'
+  for (const dx of [-0.46, 0.46]) {
     ctx.beginPath()
-    ctx.arc(x + dx * r + lx * r * 0.07, y - r * 0.15 + ly * r * 0.07, Math.max(1.2, r * 0.11), 0, Math.PI * 2)
+    ctx.ellipse(dx * r, r * 0.17, Math.max(1.4, r * 0.17), Math.max(1.0, r * 0.11), 0, 0, Math.PI * 2)
     ctx.fill()
   }
+
+  // 눈
+  if (mood === 'happy') {
+    ctx.strokeStyle = '#1f2328'
+    ctx.lineWidth = Math.max(1.2, r * 0.095)
+    ctx.lineCap = 'round'
+    for (const dx of [-0.34, 0.34]) {
+      ctx.beginPath()
+      ctx.arc(dx * r, -r * 0.1, Math.max(1.5, r * 0.14), Math.PI * 1.15, Math.PI * 1.85)
+      ctx.stroke()
+    }
+  } else if (mood === 'blink') {
+    ctx.strokeStyle = '#1f2328'
+    ctx.lineWidth = Math.max(1.1, r * 0.085)
+    ctx.lineCap = 'round'
+    for (const dx of [-0.34, 0.34]) {
+      ctx.beginPath()
+      ctx.moveTo((dx - 0.11) * r, -r * 0.15)
+      ctx.lineTo((dx + 0.11) * r, -r * 0.15)
+      ctx.stroke()
+    }
+  } else {
+    // 눈동자는 마우스 쪽을 본다 (lx, ly: -1 ~ 1, 로컬 회전 반영)
+    const eyeR = Math.max(1.2, r * (mood === 'pop' ? 0.13 : 0.115))
+    for (const dx of [-0.35, 0.35]) {
+      const ex = dx * r + lx * r * 0.07
+      const ey = -r * 0.15 + ly * r * 0.07
+      ctx.fillStyle = '#1f2328'
+      ctx.beginPath()
+      ctx.arc(ex, ey, eyeR, 0, Math.PI * 2)
+      ctx.fill()
+      // 작은 흰 하이라이트 1점
+      if (eyeR >= 1.5) {
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.arc(ex - eyeR * 0.3, ey - eyeR * 0.3, Math.max(0.55, eyeR * 0.32), 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  }
+
+  // 당근 코
   ctx.fillStyle = '#f08a24'
   ctx.beginPath()
-  ctx.moveTo(x, y + r * 0.02)
-  ctx.lineTo(x + r * 0.55, y + r * 0.12)
-  ctx.lineTo(x, y + r * 0.2)
+  ctx.moveTo(0, r * 0.02)
+  ctx.lineTo(r * 0.54, r * 0.12)
+  ctx.lineTo(0, r * 0.2)
   ctx.closePath()
   ctx.fill()
-  ctx.fillStyle = '#1f2328'
-  for (let k = -2; k <= 2; k++) {
+
+  // 입
+  if (mood === 'pop') {
+    ctx.fillStyle = '#1f2328'
     ctx.beginPath()
-    ctx.arc(x + k * r * 0.14, y + r * 0.45 - Math.abs(k) * r * -0.04, Math.max(0.8, r * 0.05), 0, Math.PI * 2)
+    ctx.arc(0, r * 0.43, Math.max(1.2, r * 0.105), 0, Math.PI * 2)
     ctx.fill()
+  } else if (mood === 'happy') {
+    ctx.strokeStyle = '#1f2328'
+    ctx.lineWidth = Math.max(1.1, r * 0.085)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(0, r * 0.29, Math.max(2, r * 0.25), Math.PI * 0.2, Math.PI * 0.8)
+    ctx.stroke()
+  } else {
+    // 클래식 조약돌 미소 (양끝이 위로 올라간 웃는 곡선)
+    ctx.fillStyle = '#1f2328'
+    for (let k = -2; k <= 2; k++) {
+      ctx.beginPath()
+      ctx.arc(k * r * 0.135, r * 0.48 - k * k * r * 0.024, Math.max(0.8, r * 0.052), 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
+
+  ctx.restore()
 }
 /** 눈사람 몸통 단추 */
-function drawButtons(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+function drawButtons(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, tilt = 0) {
+  ctx.save()
+  ctx.translate(x, y)
+  if (tilt !== 0) ctx.rotate(tilt)
   ctx.fillStyle = '#1f2328'
   for (const dy of [-0.35, 0, 0.35]) {
     ctx.beginPath()
-    ctx.arc(x, y + dy * r, Math.max(1, r * 0.08), 0, Math.PI * 2)
+    ctx.arc(0, dy * r, Math.max(1, r * 0.08), 0, Math.PI * 2)
     ctx.fill()
   }
+  ctx.restore()
 }
 
 export function MouseEffects() {
@@ -624,7 +724,22 @@ export function MouseEffects() {
       }
       return out
     }
-    let grabMan: { m: Snowman; sx: number; sy: number; moved: boolean; ox: number; oy: number } | null = null
+    let grabMan: {
+      m: Snowman
+      sx: number
+      sy: number
+      moved: boolean
+      /** 눈사람 로컬 좌표에서 잡은 위치 (s: 좌우, u: 바닥으로부터 위) */
+      grabS: number
+      grabU: number
+      /** 최신 포인터 위치 및 이전 프레임 추적값 (잡은 점 기준 토크 계산용) */
+      px: number
+      py: number
+      prevPx: number
+      prevPy: number
+      vx: number
+      vy: number
+    } | null = null
 
     const down = (e: PointerEvent) => {
       if (active !== 'christmas' || e.button !== 0 || modal) return
@@ -635,7 +750,24 @@ export function MouseEffects() {
         const base = manBase(m)
         if (!ps || !base || manHidden(m)) continue
         if (ps.some((q) => Math.hypot(e.clientX - q.x, e.clientY - q.y) <= q.r + 2)) {
-          grabMan = { m, sx: e.clientX, sy: e.clientY, moved: false, ox: e.clientX - base.x, oy: e.clientY - base.y }
+          const dx = e.clientX - base.x
+          const dy = e.clientY - base.y
+          const cos = Math.cos(m.wob)
+          const sin = Math.sin(m.wob)
+          grabMan = {
+            m,
+            sx: e.clientX,
+            sy: e.clientY,
+            moved: false,
+            grabS: dx * cos + dy * sin,
+            grabU: dx * sin - dy * cos,
+            px: e.clientX,
+            py: e.clientY,
+            prevPx: e.clientX,
+            prevPy: e.clientY,
+            vx: 0,
+            vy: 0,
+          }
           e.preventDefault()
           if (!raf) raf = requestAnimationFrame(frame)
           return
@@ -678,6 +810,8 @@ export function MouseEffects() {
     const drag = (e: PointerEvent) => {
       if (grabMan) {
         const g = grabMan
+        g.px = e.clientX
+        g.py = e.clientY
         if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 4) {
           const base = manBase(g.m)
           if (!base) return
@@ -686,12 +820,18 @@ export function MouseEffects() {
           g.moved = true
           g.m.held = true
           g.m.ledge = null
+          // 잡기 시작 시점의 포인터 위치를 기준으로 첫 프레임 급가속 방지
+          g.prevPx = e.clientX
+          g.prevPy = e.clientY
+          g.vx = 0
+          g.vy = 0
         }
         if (g.moved) {
-          const dxm = e.clientX - g.ox - g.m.hx
-          g.m.hx = e.clientX - g.ox
-          g.m.hy = e.clientY - g.oy
-          g.m.wobV += dxm * 0.004 // 끌면 몸이 기운다
+          // 드래그 중 즉시 잡은 점이 커서를 따라가도록 보정
+          const cos = Math.cos(g.m.wob)
+          const sin = Math.sin(g.m.wob)
+          g.m.hx = g.px - (g.grabS * cos + g.grabU * sin)
+          g.m.hy = g.py - (g.grabS * sin - g.grabU * cos)
         }
         if (!raf) raf = requestAnimationFrame(frame)
         return
@@ -719,8 +859,11 @@ export function MouseEffects() {
         const g = grabMan
         grabMan = null
         if (!g.moved) {
-          // 눌렀다 뗌: 흔들린다
-          g.m.wobV += (Math.random() < 0.5 ? -1 : 1) * 0.12
+          // 눌렀다 뗌: 찌른 위치(높이·좌우)에 비례해 자연스럽게 흔들린다
+          const { height } = manMassProps(g.m.parts)
+          const lever = Math.max(0.35, Math.min(1.25, g.grabU / Math.max(height * 0.65, 1)))
+          const dir = Math.abs(g.grabS) > 2 ? (g.grabS > 0 ? -1 : 1) : Math.random() < 0.5 ? -1 : 1
+          g.m.wobV += dir * 0.11 * lever
         } else {
           g.m.held = false
           g.m.vy = 0
@@ -742,12 +885,25 @@ export function MouseEffects() {
       // 놓은 자리: 다른 눈덩이 · 눈사람과 겹치면 합친다, 아니면 아래로 떨어진다
       b.held = false
       if (b.r >= SNOWMAN_MIN_R) {
+        const now = performance.now()
         for (const o of balls) {
           if (o === b || o.r < SNOWMAN_MIN_R) continue
           const p = ballPos(o)
           if (p && o.ledge && Math.hypot(b.hx - p.x, b.hy - p.y) < b.r + o.r) {
             const parts = [o.r, b.r].sort((a, c) => c - a)
-            snowmen.push({ ledge: o.ledge, x: o.x, parts, wob: 0, wobV: 0.06, held: false, hx: 0, hy: 0, vy: 0 })
+            snowmen.push({
+              ledge: o.ledge,
+              x: o.x,
+              parts,
+              wob: 0,
+              wobV: 0.06,
+              held: false,
+              hx: 0,
+              hy: 0,
+              vy: 0,
+              bornAt: now,
+              nextBlinkAt: now + 3500 + Math.random() * 3500,
+            })
             balls.splice(balls.indexOf(o), 1)
             balls.splice(balls.indexOf(b), 1)
             if (!raf) raf = requestAnimationFrame(frame)
@@ -762,6 +918,9 @@ export function MouseEffects() {
           if (Math.abs(b.hx - (r.left + m.x)) < b.r + m.parts[m.parts.length - 1] && Math.abs(b.hy - topY) < b.r * 2 + 10) {
             m.parts.push(b.r)
             m.parts.sort((a, c) => c - a)
+            m.bornAt = now
+            m.nextBlinkAt = now + 3500 + Math.random() * 3500
+            m.wobV += (Math.random() < 0.5 ? -1 : 1) * 0.05
             balls.splice(balls.indexOf(b), 1)
             if (!raf) raf = requestAnimationFrame(frame)
             return
@@ -1143,57 +1302,139 @@ export function MouseEffects() {
         for (let i = balls.length - 1; i >= 0; i--) if (balls[i].r <= 0) balls.splice(i, 1)
         for (let mi = snowmen.length - 1; mi >= 0; mi--) {
           const m = snowmen[mi]
-          // 놓은 눈사람은 아래 표면까지 떨어진다. 너무 빨리 떨어지면 눈덩이로 흩어진다
-          if (!m.held && !m.ledge) {
-            m.vy = Math.min(m.vy + 0.5, 16)
-            const sfc = surfaceBelow(m.hx, m.hy)
-            if (sfc && m.hy + m.vy >= sfc.top) {
-              if (m.vy >= SNOWMAN_BREAK_V) {
-                let up = 0
-                for (const pr of m.parts) {
-                  up += pr
-                  balls.push({ ledge: null, x: 0, r: pr, held: false, hx: m.hx + (Math.random() - 0.5) * pr, hy: sfc.top - up, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 2, rolling: false, spin: 0 })
-                  up += pr * 0.7
+          if (m.held && grabMan && grabMan.m === m && grabMan.moved) {
+            // 잡은 지점을 회전축으로 한 강체 물리:
+            // 위(머리)를 잡으면 아래(몸통)가 뒤로 끌리고,
+            // 무게중심(중간)을 잡으면 거의 흔들리지 않으며,
+            // 아래(배)를 잡으면 머리가 뒤로 젖혀진다.
+            const g = grabMan
+            const nvx = Math.max(-45, Math.min(45, g.px - g.prevPx))
+            const nvy = Math.max(-45, Math.min(45, g.py - g.prevPy))
+            const ax = Math.max(-35, Math.min(35, nvx - g.vx))
+            const ay = Math.max(-35, Math.min(35, nvy - g.vy))
+            g.prevPx = g.px
+            g.prevPy = g.py
+            g.vx = nvx
+            g.vy = nvy
+
+            const { comUp, height, ig } = manMassProps(m.parts)
+            const rS = -g.grabS
+            const rU = comUp - g.grabU
+            const J = ig + rS * rS + rU * rU
+
+            const cos = Math.cos(m.wob)
+            const sin = Math.sin(m.wob)
+            // 잡은 점 → 무게중심 월드 벡터 R = (Rx, Ry)
+            const Rx = rS * cos + rU * sin
+            const Ry = rS * sin - rU * cos
+
+            // 관성 토크: τ_inertial = R × (-a_grab), 이동 중 공기저항 감각도 소량 반영
+            const driveX = ax * 0.36 + nvx * 0.045
+            const driveY = ay * 0.36 + nvy * 0.045
+            const inertialAlpha = (Ry * driveX - Rx * driveY) / J
+
+            // 중력 토크 + 손가락 그립 복원력
+            const GRAV_HOLD = 2.6
+            let gravAlpha: number
+            if (rU < 0) {
+              // 무게중심보다 위를 잡음: 진짜 진자처럼 중력이 자연스럽게 수직으로 복원
+              gravAlpha = (GRAV_HOLD * Rx) / J - 0.015 * Math.sin(m.wob)
+            } else {
+              // 무게중심보다 아래(또는 중간)를 잡음: 손이 받쳐주는 탄성 복원 + 편심 잡기 시 기울어짐
+              const gripK = 0.055 + 0.025 * Math.min(1, rU / Math.max(height, 1))
+              gravAlpha = (GRAV_HOLD * 0.45 * rS * cos) / J - gripK * Math.sin(m.wob)
+            }
+
+            m.wobV = (m.wobV + inertialAlpha + gravAlpha) * 0.9
+            m.wob += m.wobV
+            if (m.wob > 1.25) {
+              m.wob = 1.25
+              m.wobV *= -0.25
+            } else if (m.wob < -1.25) {
+              m.wob = -1.25
+              m.wobV *= -0.25
+            }
+
+            // 회전 후에도 잡은 지점이 정확히 커서에 고정되도록 밑바닥(hx, hy) 갱신
+            const nCos = Math.cos(m.wob)
+            const nSin = Math.sin(m.wob)
+            m.hx = g.px - (g.grabS * nCos + g.grabU * nSin)
+            m.hy = g.py - (g.grabS * nSin - g.grabU * nCos)
+            moving = true
+          } else {
+            // 놓은 눈사람은 아래 표면까지 떨어진다. 너무 빨리 떨어지면 눈덩이로 흩어진다
+            if (!m.held && !m.ledge) {
+              m.vy = Math.min(m.vy + 0.5, 16)
+              const sfc = surfaceBelow(m.hx, m.hy)
+              if (sfc && m.hy + m.vy >= sfc.top) {
+                if (m.vy >= SNOWMAN_BREAK_V) {
+                  let up = 0
+                  for (const pr of m.parts) {
+                    up += pr
+                    balls.push({ ledge: null, x: 0, r: pr, held: false, hx: m.hx + (Math.random() - 0.5) * pr, hy: sfc.top - up, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 2, rolling: false, spin: 0 })
+                    up += pr * 0.7
+                  }
+                  shatter(m.hx, sfc.top, 6)
+                  snowmen.splice(mi, 1)
+                  continue
                 }
-                shatter(m.hx, sfc.top, 6)
+                m.ledge = sfc.r.ledge
+                m.x = Math.max(0, Math.min(sfc.r.width, m.hx - sfc.r.left))
+                m.wobV += (Math.random() < 0.5 ? -1 : 1) * m.vy * 0.01 // 착지하며 흔들린다
+                m.vy = 0
+              } else if (m.hy > h + 120) {
                 snowmen.splice(mi, 1)
                 continue
+              } else {
+                m.hy += m.vy
               }
-              m.ledge = sfc.r.ledge
-              m.x = Math.max(0, Math.min(sfc.r.width, m.hx - sfc.r.left))
-              m.wobV += (Math.random() < 0.5 ? -1 : 1) * m.vy * 0.01 // 착지하며 흔들린다
-              m.vy = 0
-            } else if (m.hy > h + 120) {
-              snowmen.splice(mi, 1)
-              continue
-            } else {
-              m.hy += m.vy
+              moving = true
             }
-            moving = true
-          }
-          // 흔들림: 바로 서려는 힘 + 감쇠
-          if (m.wob !== 0 || m.wobV !== 0) {
-            m.wobV += -m.wob * 0.08
-            m.wobV *= 0.92
-            m.wob += m.wobV
-            if (Math.abs(m.wob) < 0.002 && Math.abs(m.wobV) < 0.002) {
-              m.wob = 0
-              m.wobV = 0
-            } else moving = true
+            // 흔들림: 바로 서려는 힘 + 감쇠
+            if (m.wob !== 0 || m.wobV !== 0) {
+              m.wobV += -m.wob * 0.08
+              m.wobV *= 0.92
+              m.wob += m.wobV
+              if (Math.abs(m.wob) < 0.002 && Math.abs(m.wobV) < 0.002) {
+                m.wob = 0
+                m.wobV = 0
+              } else moving = true
+            }
           }
           const ps = manParts(m)
           if (!ps || manHidden(m)) continue
+          // 표정 상태: 완성 직후 놀람(• o •) → 포근한 눈웃음(^ ◡ ^) → 기본 미소(• ◡ •) + 가끔 깜빡임
+          const age = now - m.bornAt
+          let mood: FaceMood = 'idle'
+          if (age < 260) {
+            mood = 'pop'
+            moving = true
+          } else if (age < 1500) {
+            mood = 'happy'
+            moving = true
+          } else if (now >= m.nextBlinkAt) {
+            if (now < m.nextBlinkAt + 140) {
+              mood = 'blink'
+              moving = true
+            } else {
+              m.nextBlinkAt = now + 3500 + Math.random() * 4000
+            }
+          }
           const r = rectOf(m.ledge)
           const overhang = r && ps.some((p) => p.x - p.r < r.left || p.x + p.r > r.left + r.width)
           const ctxForMan = m.held || overhang ? ctx : attachedContext(r)
           ps.forEach((q, k) => {
             drawBall(ctxForMan, q.x, q.y, q.r, 0)
             if (k === ps.length - 1) {
-              // 머리: 마우스를 바라본다
+              // 머리: 마우스를 바라본다 (몸 기울기만큼 역회전해 눈동자 방향 보정)
               const d = Math.hypot(mouse.x - q.x, mouse.y - q.y) || 1
               const look = mouse.seen ? Math.min(1, d / 80) : 0
-              drawFace(ctxForMan, q.x, q.y, q.r, ((mouse.x - q.x) / d) * look, ((mouse.y - q.y) / d) * look)
-            } else if (k === ps.length - 2) drawButtons(ctxForMan, q.x, q.y, q.r)
+              const wx = ((mouse.x - q.x) / d) * look
+              const wy = ((mouse.y - q.y) / d) * look
+              const cos = Math.cos(-m.wob)
+              const sin = Math.sin(-m.wob)
+              drawFace(ctxForMan, q.x, q.y, q.r, wx * cos - wy * sin, wx * sin + wy * cos, m.wob, mood)
+            } else if (k === ps.length - 2) drawButtons(ctxForMan, q.x, q.y, q.r, m.wob)
           })
         }
         if (grabMan) moving = true
