@@ -65,7 +65,7 @@ export function QaService({ projectKey }: { projectKey: string }) {
         <strong className={s.name}>QA 서버</strong>
       </header>
       {connected ? (
-        <a className={`${s.row} ${s.link}`} href={`${qaRoot}/qa/projects/${encodeURIComponent(projectKey)}`} target="_blank" rel="noopener noreferrer">
+        <a className={`${s.row} ${s.link}`} href={`${qaRoot}/qa/projects/${encodeURIComponent(projectKey)}`}>
           <span className={s.target}>QA 프로젝트 열기</span>
           <ChevronRight size={16} className={s.chev} aria-hidden />
         </a>
