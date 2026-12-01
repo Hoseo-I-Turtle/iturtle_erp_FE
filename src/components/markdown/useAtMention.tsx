@@ -2,15 +2,17 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { usePeople, type Person } from '../../api/people'
 import s from './MentionMenu.module.css'
 
+// @jemin6372
+/** 언급 자동완성을 거는 입력 칸. */
 type Field = HTMLTextAreaElement | HTMLInputElement
+/** 지금 찾는 언급: @ 위치와 그 뒤 글자. */
 type Query = { start: number; text: string }
 
-/** 커서 앞의 "@검색어" (이름 · 아이디, 앞이 글자면 이메일로 본다) */
 const AT_QUERY = /(^|[^A-Za-z0-9._@-])@([A-Za-z0-9가-힣._-]{0,30})$/
 
 /**
- * 쓰는 칸의 사람 언급 자동완성 (ERP-34). @ 를 치면 이름 · 아이디로 찾아 고르고, 고르면 @아이디를 넣는다.
- * 칸에 ref · onChange(detect) · onClick(detect) · onKeyDown 을 걸고, 칸을 감싼 position: relative 상자 안에 popup 을 둔다.
+ * 쓰는 칸의 사람 언급 자동완성(ERP-34). @ 를 치면 이름 · 아이디로 찾아 고르고, 고르면 @아이디를 넣는다.
+ * 칸에 ref · onChange · onClick · onKeyDown 을 걸고, position: relative 상자 안에 popup 을 둔다.
  */
 export function useAtMention<T extends Field>(value: string, onChange: (v: string) => void, placement: 'below' | 'above' | 'inside' = 'below') {
   const ref = useRef<T>(null)
@@ -45,7 +47,6 @@ export function useAtMention<T extends Field>(value: string, onChange: (v: strin
     })
   }
 
-  /** 목록이 열려 있을 때 ↑↓ · Enter · Tab · Esc 를 가져간다. 가져갔으면 true (칸의 Enter 보내기를 막는다) */
   const onKeyDown = (e: KeyboardEvent<T>) => {
     if (matches.length === 0 || e.nativeEvent.isComposing) return false
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

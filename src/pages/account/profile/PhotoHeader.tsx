@@ -4,6 +4,8 @@ import { Avatar, Button, Chip } from '../../../components/ui'
 import type { ProfileData } from '../../../api/admin'
 import s from '../ProfilePage.module.css'
 
+// @jemin6372
+/** 내 정보 머리 속성(사진 · 올리는 중 · 오류 · 파일 고르기). */
 type Props = {
   data: ProfileData
   photo: string | null
@@ -14,7 +16,7 @@ type Props = {
   onRemove: () => void
 }
 
-/** 사진 · 이름 · 구분 칩 · 사진 바꾸기/지우기 */
+/** 내 정보 머리(사진 · 이름 · 구분 칩 · 사진 바꾸기/지우기)를 그린다. */
 export function PhotoHeader({ data, photo, photoError, uploading, fileRef, onPick, onRemove }: Props) {
   return (
     <div className={s.top}>

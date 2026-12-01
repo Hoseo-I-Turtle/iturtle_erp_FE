@@ -31,8 +31,11 @@ import { SettingsMenu } from './settings/SettingsMenu'
 import type { SyncState } from './settings/SyncStatus'
 import s from './ProjectSettingsPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** API 오류면 서버 메시지를, 아니면 주어진 기본 문구를 돌려준다. */
 const errMsg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
+/** 프로젝트 설정 화면이다. 왼쪽 메뉴로 고른 칸(?tab=)을 주소에 남기고 그 패널을 그린다. */
 export function ProjectSettingsPage() {
   const { key } = useParams()
   const [params, setParams] = useSearchParams()
@@ -50,7 +53,10 @@ export function ProjectSettingsPage() {
   )
 }
 
-/** 일반 · 참여자 · 라벨 · 보관 · 삭제 (P-3 · P-24 를 한 번 받아 패널끼리 나눠 쓴다) */
+/**
+ * 일반 · 참여자 · 라벨 · 연동 서비스 · 보관/삭제 패널을 그린다.
+ * 설정(P-3 · P-24)을 한 번 불러와 패널끼리 나눠 쓰고 바뀐 값을 합친다.
+ */
 function SettingsSection({ projectKey, menu }: { projectKey: string; menu: SettingsMenuItem }) {
   const settings = useProjectSettings(projectKey)
   const patch = (p: Partial<ProjectSettings>) => settings.setData((prev) => ({ ...prev, ...p }))
@@ -73,6 +79,7 @@ function SettingsSection({ projectKey, menu }: { projectKey: string; menu: Setti
   )
 }
 
+/** 서비스 권한을 불러와 권한 패널을 그리고, 저장 결과로 리소스를 바꾼다. */
 function ServiceAccessSection({ projectKey }: { projectKey: string }) {
   const access = useServiceAccess(projectKey)
   return (
@@ -82,12 +89,15 @@ function ServiceAccessSection({ projectKey }: { projectKey: string }) {
   )
 }
 
+/**
+ * 프로젝트 서비스 권한(서비스 켜기 · 구성원 권한 · 프로젝트 역할)을 고쳐 저장한다.
+ * 저장이 일부만 되면 저장된 상태를 기준으로 남기고, 프로비저닝 다시 시도 · Vault 경로 신청도 맡는다.
+ */
 function AccessPanel({ projectKey, view, onSaved }: { projectKey: string; view: ServiceAccessView; onSaved: (v: ServiceAccessView) => void }) {
   const [saved, setSaved] = useState<AccessState>(view.state)
   const [st, setSt] = useState<AccessState>(view.state)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // 프로비저닝: 서비스마다 상태 · 오류 문구. 'retrying' 은 다시 시도를 기다리는 중
   const [sync, setSync] = useState<Record<SyncService, SyncState>>({
     VAULT: { status: view.vault.status, error: view.vault.error },
     JENKINS: { status: view.jenkins.status, error: view.jenkins.error },
@@ -96,7 +106,6 @@ function AccessPanel({ projectKey, view, onSaved }: { projectKey: string; view: 
   const [pathDraft, setPathDraft] = useState('')
   const [pathMsg, setPathMsg] = useState<string | null>(null)
   const dirty = JSON.stringify(st) !== JSON.stringify(saved)
-  // 프로젝트 역할 (ERP-27): 바꾸면 바로 저장하고 서버가 준 P-16 으로 화면을 맞춘다
   const [roleBusy, setRoleBusy] = useState(false)
   const [roleError, setRoleError] = useState<string | null>(null)
   const roleCall = (call: () => Promise<ServiceAccessView>, mock: (v: ServiceAccessView) => ServiceAccessView) => {
@@ -119,7 +128,6 @@ function AccessPanel({ projectKey, view, onSaved }: { projectKey: string; view: 
     whenLive(() => retryProvision(projectKey, svc))
       .then((nv) => {
         if (nv === undefined) {
-          // 목업: 잠깐 기다렸다가 성공으로
           window.setTimeout(() => setSync((x) => ({ ...x, [svc]: { status: 'DONE', error: null } })), 1200)
           return
         }
@@ -143,12 +151,9 @@ function AccessPanel({ projectKey, view, onSaved }: { projectKey: string; view: 
     setSaving(true)
     whenLive(() => saveServiceAccess(projectKey, view, before, after))
       .then((nv) => {
-        // 서버가 돌려준 최신 값으로 맞춘다 (화면은 key 로 다시 그려진다)
         if (nv) onSaved(nv)
       })
       .catch((e: unknown) => {
-        // 백엔드에 한 번에 저장하는 API 가 없어 서비스 설정(P-17) · 구성원(P-18) 을 나눠 저장한다.
-        // 앞의 것만 저장되고 실패하면 저장된 상태를 기준으로 삼아, 남은 바뀐 값은 다시 저장할 수 있게 둔다
         const partial = e instanceof AccessSaveError ? e.saved : null
         setSaved(partial ? partial.state : before)
         const cause = e instanceof AccessSaveError ? e.reason : e

@@ -1,7 +1,10 @@
-// 공지 목업 데이터
+// @jemin6372 @gaeul2854
+/** 공지 작성자 · 대상(이름과 역할). */
 export type Person = { name: string; role: string }
 
+/** 투표 선택지 하나와 고른 사람들. */
 export type VoteOption = { id: string; label: string; voters: string[] }
+/** 공지에 붙은 투표. */
 export type Vote = {
   question: string
   multiple: boolean
@@ -12,6 +15,7 @@ export type Vote = {
   options: VoteOption[]
 }
 
+/** 공지 상세 목업 한 건. */
 export type Notice = {
   id: string
   title: string
@@ -84,7 +88,7 @@ export const otherNotices = [
   { id: '4', title: '연구실 보안 수칙 개정', meta: '정교수 · 1주 전' },
 ]
 
-/** 공지 목록 목업 (디자인 06 Screens · 공지 목록) */
+/** 공지 목록 한 줄 목업. */
 export type NoticeRowMock = {
   id: string
   title: string
@@ -95,7 +99,6 @@ export type NoticeRowMock = {
   read: boolean
   commentCount: number
   attachmentCount: number
-  /** 전체가 아니면 대상 이름 */
   audience?: string
   poll?: { closed: boolean; voted: boolean; dday: string; participantCount: number; audienceCount: number }
 }
@@ -110,5 +113,4 @@ export const noticeRows: NoticeRowMock[] = [
   { id: '7', title: '논문 스터디 일정 변경 안내', author: '박지훈', date: '10/25', mustRead: false, read: true, commentCount: 0, attachmentCount: 0 },
 ]
 
-/** 내 임시 저장 목업 */
 export const noticeDrafts = [{ id: '901', title: '12월 장비 점검 일정', savedAt: '어제' }]

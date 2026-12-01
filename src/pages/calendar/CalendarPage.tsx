@@ -15,6 +15,8 @@ import { DayList, MonthList } from './view/EventLists'
 import { MonthGrid } from './view/MonthGrid'
 import s from './CalendarPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** 캘린더 보기 방식(월 · 주 · 일 · 목록)이다. */
 type View = 'month' | 'week' | 'day' | 'list'
 const VIEWS: { value: View; label: string }[] = [
   { value: 'month', label: '월' },
@@ -23,9 +25,12 @@ const VIEWS: { value: View; label: string }[] = [
   { value: 'list', label: '목록' },
 ]
 
+/**
+ * 캘린더 화면 틀을 그린다. 내 캘린더 설정을 불러와 본문을 그리고, 주소에 ?new=1 이 오면 일정 추가 창을 연 뒤 new 를 지운다.
+ * 라우터(App)가 둔다.
+ */
 export function CalendarPage() {
   const settings = useCalendarSettings()
-  // 머리의 '새로 만들기' 메뉴는 /calendar?new=1 로 보낸다: 일정 추가 창을 열고 주소에서 new 를 지운다
   const [params, setParams] = useSearchParams()
   useEffect(() => {
     if (params.get('new') !== '1') return
@@ -53,7 +58,7 @@ export function CalendarPage() {
   )
 }
 
-/** 보기 체크 → 내 캘린더 설정 (개인 일정 층은 설정에 없어 화면에서만 끈다) */
+/** 보기 체크 상태를 내 캘린더 설정 값으로 바꾼다. 개인 일정 층은 설정에 없어 화면에서만 끈다. */
 const toSettings = (layers: Record<EventLayer, boolean>, onlyMine: boolean): CalendarSettings => ({
   showShared: layers.public,
   sharedScope: onlyMine ? 'ATTENDING_ONLY' : 'ALL',
@@ -61,6 +66,7 @@ const toSettings = (layers: Record<EventLayer, boolean>, onlyMine: boolean): Cal
   showTaskDue: layers.task,
 })
 
+/** 월 · 주 · 일 · 목록 보기로 일정을 보여 주고 달 이동 · 오늘 · 날 고르기를 처리한다. 보기 체크를 바꾸면 내 캘린더 설정에 저장한다. */
 function CalendarView({ settings }: { settings: CalendarSettings }) {
   const [today] = useState(() => new Date())
   const todayKey = ymd(today)
@@ -77,7 +83,6 @@ function CalendarView({ settings }: { settings: CalendarSettings }) {
   const [onlyMine, setOnlyMine] = useState(settings.sharedScope === 'ATTENDING_ONLY')
   const [saveError, setSaveError] = useState('')
 
-  // 보기 체크를 바꾸면 바로 반영하고 설정에 저장한다. 실패하면 되돌린다
   const changeView = (nextLayers: Record<EventLayer, boolean>, nextOnlyMine: boolean) => {
     const prev = { layers, onlyMine }
     setLayers(nextLayers)
@@ -92,9 +97,7 @@ function CalendarView({ settings }: { settings: CalendarSettings }) {
   }
 
   const weeks = monthWeeks(cursor.getFullYear(), cursor.getMonth())
-  // 달력에 보이는 칸 전체 기간으로 부른다 (최대 6주)
   const range = useCalendarEvents(ymd(weeks[0][0]), ymd(weeks[weeks.length - 1][6]))
-  // 일정을 만들거나 고치면 다시 불러온다
   useEventsChanged(range.reload)
   const events = range.data
 

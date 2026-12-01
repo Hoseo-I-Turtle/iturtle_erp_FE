@@ -7,6 +7,8 @@ import { LinkedServices } from './home/LinkedServices'
 import s from './ProjectHomePage.module.css'
 import { mockTagsOf } from '../../api/memberTags'
 
+// @jemin6372 @gaeul2854
+/** 프로젝트 홈 화면(/projects/:key)을 연다. 홈 데이터를 불러와 본문에 넘긴다. */
 export function ProjectHomePage() {
   const { key } = useParams()
   const home = useProjectHome(key)
@@ -17,6 +19,7 @@ export function ProjectHomePage() {
   )
 }
 
+/** 프로젝트 개요 · 마일스톤 · 최근 활동 · 서비스 권한 · 다가오는 일정을 두 칸으로 그린다. */
 function ProjectHomeView({ d }: { d: ProjectHome }) {
   const p = d.project
   const base = `/projects/${p.projectKey}`

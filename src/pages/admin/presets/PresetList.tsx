@@ -4,9 +4,14 @@ import type { PresetView } from '../../../api/admin'
 import a from '../admin.module.css'
 import s from '../PresetsPage.module.css'
 
+// @jemin6372
+/** 프리셋 목록이 받는 값이다. */
 type Props = { presets: PresetView[]; selectedId: string; onPick: (p: PresetView) => void; onNew: () => void }
 
-/** 왼쪽: 프리셋 목록 · 새 프리셋 */
+/**
+ * 왼쪽에 프리셋 목록과 새 프리셋 버튼을 그린다.
+ * 역할 프리셋 화면(PresetsPage)이 쓴다.
+ */
 export function PresetList({ presets, selectedId, onPick, onNew }: Props) {
   return (
     <div className={a.col} style={{ gap: 12 }}>

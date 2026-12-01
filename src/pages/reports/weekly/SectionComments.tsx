@@ -7,9 +7,10 @@ import { ApiError } from '../../../api/client'
 import { whenLive } from '../../../api/useResource'
 import s from '../WeeklyReportPage.module.css'
 
+// @jemin6372 @gaeul2854
 /**
- * 프로젝트 칸 코멘트 (2026-11-20). 공통 댓글(WEEKLY_REPORT)의 본문 맨 앞 [프로젝트 키] 로 그 칸 것만 모아 본다.
- * 다는 사람: report-review 와 그 프로젝트 관리자 (서버 WeeklyReportCommentPolicy).
+ * 공통 댓글 본문 맨 앞 [프로젝트 키]로 그 프로젝트 칸 코멘트만 모아 보여 주고 단다.
+ * 다는 사람은 report-review 와 그 프로젝트 관리자다. 프로젝트 보고 화면과 남의 보고 보기가 쓴다.
  */
 export function SectionComments({
   reportId,
@@ -23,7 +24,6 @@ export function SectionComments({
   canWrite: boolean
 }) {
   const prefix = sectionCommentPrefix(projectKey)
-  // 칸마다 머리말로 걸러 보여 주므로 보고의 댓글을 모두 받는다
   const comments = useComments('WEEKLY_REPORT', reportId, () => [], true)
   const [text, setText] = useState('')
   const [error, setError] = useState('')

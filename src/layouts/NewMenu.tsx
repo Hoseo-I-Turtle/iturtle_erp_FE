@@ -23,12 +23,13 @@ import { openUpload } from '../api/documents'
 import { NoticeWriteModal } from '../pages/notices/NoticeWriteModal'
 import s from './NewMenu.module.css'
 
+// @jemin6372 @gaeul2854
+/** "새로 만들기" 메뉴 항목(단축키 · 필요한 권한 · 고르면 할 일). */
 type Item = { key: string; icon: LucideIcon; label: string; desc: string; role?: string; run: () => void }
 
 /**
- * 머리의 "새로 만들기" (Penpot 06 "새로 만들기 메뉴"). 프로젝트 안이면 그 프로젝트 항목을 먼저 보여 준다.
- * 메뉴가 열려 있을 때 단축키(오른쪽 글자)로 바로 고른다. 권한이 없는 항목은 흐리게 두고 "권한 필요"를 단다 (서버도 막는다).
- * 회의록은 쓰기 화면(minutes/new)으로, 일정 · 프로젝트 · 마일스톤은 그 화면으로 보내고 ?new=1 을 붙인다 (그 화면이 만들기 창을 연다).
+ * 머리의 "새로 만들기" 메뉴. 프로젝트 안이면 그 프로젝트 항목을 먼저 보이고, 열려 있을 때 단축키로 바로 고른다.
+ * 권한이 없는 항목은 흐리게 "권한 필요" 를 단다(서버도 막는다).
  */
 export function NewMenu() {
   const navigate = useNavigate()
@@ -65,7 +66,6 @@ export function NewMenu() {
     item.run()
   }
 
-  // 바깥을 누르면 닫고, 열려 있을 때 단축키로 고른다
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {

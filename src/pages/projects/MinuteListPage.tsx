@@ -24,7 +24,11 @@ const PERIODS: { value: MinutePeriod; label: string }[] = [
   { value: 'all', label: '전체 기간' },
 ]
 
-/** 프로젝트 회의록 탭: 목록 + 나에게 온 할 일 (Penpot `Screen · 회의록 목록`) */
+// @jemin6372 @gaeul2854
+/**
+ * 프로젝트 회의록 탭에서 검색 · 기간 · 참석자로 거른 회의록 목록을 이어 불러오고, 곁에 나에게 온 할 일을 둔다.
+ * App 라우터가 쓴다.
+ */
 export function MinuteListPage() {
   const { key = '' } = useParams()
   const [keyword, setKeyword] = useState('')
@@ -32,9 +36,7 @@ export function MinuteListPage() {
   const [attendeeId, setAttendeeId] = useState<number | null>(null)
   const filter: MinuteFilter = { keyword, period, attendeeId }
   const rows = useMinuteRows(key, filter)
-  // 목록 끝에 닿으면 같은 조건의 다음 페이지를 이어 붙인다
   const more = useLoadMore(rows, rows.data?.hasNext, (d) => fetchMoreMinutes(key, filter, d))
-  // 참석자 고르기는 프로젝트 참여자로
   const members = useProjectMembers(key).data ?? []
 
   return (
@@ -106,11 +108,11 @@ export function MinuteListPage() {
   )
 }
 
+/** 회의록 한 줄(날짜 · 제목 · 참석자 · 할 일 진행 · 작성자)을 그린다. 임시 저장은 이어 쓰기로, 게시된 것은 보기로 간다. */
 function MinuteRowItem({ r, projectKey }: { r: MinuteRow; projectKey: string }) {
   const navigate = useNavigate()
   const pct = r.actionTotal ? Math.round((r.actionDone / r.actionTotal) * 100) : 0
   const allDone = r.actionTotal > 0 && r.actionDone === r.actionTotal
-  // 임시 저장은 이어 쓰기로, 게시된 것은 보기로
   const to = r.draft ? `/projects/${projectKey}/minutes/${r.minuteId}/edit` : `/projects/${projectKey}/minutes/${r.minuteId}`
   return (
     <li>
@@ -152,7 +154,7 @@ function MinuteRowItem({ r, projectKey }: { r: MinuteRow; projectKey: string }) 
   )
 }
 
-/** 오른쪽: 나에게 온 할 일 (프로젝트를 넘나들어). 연구실 회의 할 일은 여기서 바로 체크 */
+/** 프로젝트를 넘나들어 나에게 온 회의 할 일을 보여 주고, 연구실 회의 할 일은 여기서 바로 체크한다. */
 function MyActionsCard({ projectKey }: { projectKey: string }) {
   const mine = useMyMinuteActions()
   const [error, setError] = useState<string | null>(null)

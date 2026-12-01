@@ -1,6 +1,3 @@
-// 통합 검색 (CMN-2) — docs/api/60-common.md 2. 통합 검색
-// 검색 API 는 따로 없다. 종류마다 목록 API 를 keyword 로 동시에 부르고(size 5) 종류별로 묶는다.
-// 볼 권한 거르기는 각 API 가 하므로 화면은 받은 것을 그대로 보여 준다.
 import { api } from './client'
 import { getDataMode } from '../lib/dataMode'
 import { ago, dotDate, type PageResponse } from './types'
@@ -19,9 +16,10 @@ import { threadPosts } from '../mocks/threads'
 import { projects as mockProjects, PROJECT_CATEGORY_NAME } from '../mocks/projects'
 import { MEMBER_TYPE_NAME, members as mockMembers } from '../mocks/members'
 
+// @jemin6372 @gaeul2854
+/** 통합 검색 종류. */
 export type SearchKind = 'NOTICE' | 'TASK' | 'DOCUMENT' | 'MINUTE' | 'THREAD' | 'POLICY' | 'PROJECT' | 'MEMBER'
 
-/** 화면에 묶어 보여 주는 순서 */
 export const SEARCH_KINDS: { kind: SearchKind; label: string }[] = [
   { kind: 'NOTICE', label: '공지' },
   { kind: 'TASK', label: '작업' },
@@ -33,32 +31,31 @@ export const SEARCH_KINDS: { kind: SearchKind; label: string }[] = [
   { kind: 'MEMBER', label: '구성원' },
 ]
 
-/** 종류마다 한 번에 받는 개수 */
 export const SEARCH_SIZE = 5
-/** 이보다 짧으면 부르지 않는다 (API 도 400, CMN-2-03) */
 export const MIN_KEYWORD = 2
 
-/** 결과 한 줄. to 가 null 이면 갈 화면이 없다 (프로젝트 밖 회의록 등) */
+/** 검색 결과 한 줄. to 가 null 이면 갈 화면이 없다(프로젝트 밖 회의록 등). */
 export type SearchHit = { id: string; title: string; meta: string; to: string | null }
-/** 한 종류의 한 페이지 */
+/** 한 종류의 검색 결과 한 페이지. */
 export type SearchPage = { hits: SearchHit[]; total: number; hasMore: boolean }
-/** 한 종류의 첫 결과. 그 API 만 실패하면 error 에 문구를 담고 다른 종류는 그대로 보여 준다 */
+/** 한 종류의 첫 결과. 그 API 만 실패하면 error 에 문구를 담고 다른 종류는 그대로 보여 준다. */
 export type SearchGroup = SearchPage & { kind: SearchKind; error: string | null }
 
+/** 작업 상태 코드를 화면 이름으로 바꾼다. */
 const taskStatusName = (s: string) => (s in STATUS_NAME ? STATUS_NAME[s as TaskStatus] : s === 'CANCELLED' ? '취소' : s)
+/** 빈 값을 빼고 ' · ' 로 잇는다. */
 const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean).join(' · ')
+/** 페이지 응답을 검색 결과 페이지로 바꾼다(extra 를 앞에 붙인다). */
 const fromPage = <T>(p: PageResponse<T>, toHit: (x: T) => SearchHit, extra: T[] = []): SearchPage => ({
   hits: [...extra, ...p.content].map(toHit),
   total: p.totalElements + extra.length,
   hasMore: p.hasNext,
 })
 
-// ───────────────────────── 실서버: 종류마다 목록 API ─────────────────────────
-
+/** 검색어와 페이지로 한 종류의 결과를 받는 함수. */
 type Fetcher = (keyword: string, page: number) => Promise<SearchPage>
 
 const LIVE: Record<SearchKind, Fetcher> = {
-  // N-1. 고정 공지는 첫 페이지의 pinned 에만 오고 page 에서는 빠진다
   NOTICE: async (keyword, page) => {
     const r = await api<NoticeListDto>('/notices', { query: { keyword, page, size: SEARCH_SIZE } })
     return fromPage(
@@ -67,7 +64,6 @@ const LIVE: Record<SearchKind, Fetcher> = {
       page === 0 ? r.pinned : [],
     )
   },
-  // T-1. 프로젝트를 고르지 않으면 볼 수 있는 프로젝트 전부에서 찾는다
   TASK: async (keyword, page) => {
     const r = await api<TaskListResponse>('/tasks', { query: { keyword, sort: 'updatedAt,desc', page, size: SEARCH_SIZE } })
     return fromPage(r.page, (t) => ({
@@ -77,7 +73,6 @@ const LIVE: Record<SearchKind, Fetcher> = {
       to: `/projects/${t.projectKey}/tasks/${t.taskKey}`,
     }))
   },
-  // D-1. 고정 자료도 첫 페이지의 pinned 에만 온다
   DOCUMENT: async (keyword, page) => {
     const r = await api<DocumentListResponse>('/documents', { query: { keyword, page, size: SEARCH_SIZE } })
     return fromPage(
@@ -91,7 +86,6 @@ const LIVE: Record<SearchKind, Fetcher> = {
       page === 0 ? r.pinned : [],
     )
   },
-  // MM-1. 프로젝트 밖(연구실) 회의록은 갈 화면이 아직 없다
   MINUTE: async (keyword, page) => {
     const r = await api<PageResponse<MinuteSummaryDto>>('/meeting-minutes', { query: { keyword, page, size: SEARCH_SIZE } })
     return fromPage(r, (m) => ({
@@ -101,7 +95,6 @@ const LIVE: Record<SearchKind, Fetcher> = {
       to: m.project ? `/projects/${m.project.projectKey}/minutes/${m.minuteId}` : null,
     }))
   },
-  // H-1b. 여러 프로젝트의 스레드 글
   THREAD: async (keyword, page) => {
     const r = await api<PageResponse<ThreadItem & { project?: { projectKey: string; name: string } }>>('/projects/threads', {
       query: { keyword, page, size: SEARCH_SIZE },
@@ -113,11 +106,9 @@ const LIVE: Record<SearchKind, Fetcher> = {
       to: t.project ? `/projects/${t.project.projectKey}/threads/${t.threadId}` : null,
     }))
   },
-  // PL-0. page 가 없고 size 만 있어 "더 보기"는 더 크게 받아 뒷부분만 쓴다
   POLICY: async (keyword, page) => {
     const size = (page + 1) * SEARCH_SIZE
     type Hit = { projectKey: string; projectName: string; policy: Policy }
-    // 응답 모양이 { policies, totalElements } 에서 { page: PageResponse } 로 바뀌어도 읽는다 (정책 목록 PL-1 이 그렇게 바뀌었다)
     const r = await api<{ policies?: Hit[]; totalElements?: number; page?: { content: Hit[]; totalElements: number } }>('/projects/policies', {
       query: { keyword, size },
     })
@@ -129,7 +120,6 @@ const LIVE: Record<SearchKind, Fetcher> = {
       hasMore: total > size,
     }
   },
-  // P-1
   PROJECT: async (keyword, page) => {
     const r = await api<ProjectListResponse>('/projects', { query: { keyword, page, size: SEARCH_SIZE } })
     return fromPage(r.page, (p) => ({
@@ -139,7 +129,6 @@ const LIVE: Record<SearchKind, Fetcher> = {
       to: `/projects/${p.projectKey}`,
     }))
   },
-  // 2-1. 졸업생도 찾는다. 연락처 · 이메일은 보여 주지 않는다 (NFR-PRI-02)
   MEMBER: async (keyword, page) => {
     const r = await api<MembersResponse>('/members', { query: { keyword, group: 'ALL', page, size: SEARCH_SIZE } })
     return fromPage(r.page, (m) => ({
@@ -151,8 +140,10 @@ const LIVE: Record<SearchKind, Fetcher> = {
   },
 }
 
+/** 본문의 첫 줄에서 Markdown 기호를 걷어 80자까지 제목으로 쓴다. */
 const firstLine = (body: string) => body.split('\n').find((l) => l.trim())?.replace(/[#>*`_-]/g, '').trim().slice(0, 80) || '(제목 없음)'
 
+/** 정책을 검색 결과 한 줄로 바꾼다. */
 const policyHit = (projectKey: string, projectName: string, p: Policy): SearchHit => ({
   id: p.key,
   title: p.title,
@@ -160,10 +151,10 @@ const policyHit = (projectKey: string, projectName: string, p: Policy): SearchHi
   to: `/projects/${projectKey}/policies/${p.key}`,
 })
 
-// ───────────────────────── 목업: 목업 데이터에서 글자로 찾기 ─────────────────────────
-
+/** 값 중 하나라도 검색어를 (대소문자 무시) 품는지 본다. */
 const has = (kw: string, ...xs: (string | null | undefined)[]) => xs.some((x) => x?.toLowerCase().includes(kw.toLowerCase()))
 
+/** 목업 데이터에서 그 종류의 검색 결과를 모은다. */
 function mockHits(kind: SearchKind, kw: string): SearchHit[] {
   switch (kind) {
     case 'NOTICE':
@@ -212,19 +203,15 @@ function mockHits(kind: SearchKind, kw: string): SearchHit[] {
   }
 }
 
+/** 목업 검색 결과에서 한 페이지를 자른다. */
 const mockPage = (kind: SearchKind, kw: string, page: number): SearchPage => {
   const all = mockHits(kind, kw)
   return { hits: all.slice(page * SEARCH_SIZE, (page + 1) * SEARCH_SIZE), total: all.length, hasMore: all.length > (page + 1) * SEARCH_SIZE }
 }
 
-// ───────────────────────── 화면이 쓰는 것 ─────────────────────────
-
 const failText = '불러오지 못했어요'
 
-/**
- * 종류별 첫 결과 (size 5). 실서버는 모든 종류를 동시에 부르고(Promise.allSettled) 실패한 종류만 error 로 표시한다.
- * keyword 가 2자 미만이면 부르지 않고 빈 목록을 준다.
- */
+/** 종류별 첫 결과(5개)를 불러온다. 실서버는 모든 종류를 동시에 부르고 실패한 종류만 error 로 표시하며, 2자 미만이면 부르지 않는다. */
 export function useUnifiedSearch(keyword: string) {
   const kw = keyword.trim()
   const enough = kw.length >= MIN_KEYWORD
@@ -242,7 +229,7 @@ export function useUnifiedSearch(keyword: string) {
   )
 }
 
-/** "더 보기": 그 종류의 다음 페이지 (page 는 0 부터, 첫 결과 다음이면 1) */
+/** "더 보기" 로 그 종류의 다음 페이지를 받는다(page 는 0 부터). */
 export function searchMore(kind: SearchKind, keyword: string, page: number): Promise<SearchPage> {
   const kw = keyword.trim()
   if (getDataMode() !== 'live') return Promise.resolve(mockPage(kind, kw, page))

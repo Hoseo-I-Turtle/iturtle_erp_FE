@@ -6,7 +6,11 @@ import { StateBadge } from '../StateBadge'
 import a from '../admin.module.css'
 import s from '../SignupsPage.module.css'
 
-/** 신청서 내용: 이름 · 상태 · 구분 · 학번 · 희망 ID · 연락처 · 동의 · 사유 */
+// @jemin6372
+/**
+ * 고른 가입 신청서 내용(이름 · 상태 · 구분 · 학번 · 희망 ID · 연락처 · 동의 · 사유)을 보여 준다.
+ * 가입 신청 화면(SignupsPage)이 쓴다.
+ */
 export function SignupInfo({ sel }: { sel: SignupRequest }) {
   return (
     <>

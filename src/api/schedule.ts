@@ -1,39 +1,31 @@
-// 프로젝트 일정표 (간트 · 담당자별 · 마일스톤) — P-3 프로젝트 상세 + 마일스톤 목록 + T-1 작업 목록을 한 화면 모양으로 묶는다.
-// 백엔드 기준: ProjectController GET /projects/{key}, MilestoneController GET /projects/{key}/milestones,
-// TaskController GET /tasks · PATCH /tasks/{taskKey}.
-// 작업 · 마일스톤 시작일(startOn, 선택). 작업에 시작일이 없으면 기한 하루짜리로 그린다 (옛 서버는 키 자체가 없다).
-// 기간 끌기는 PATCH /tasks/{key} 에 startOn · dueOn · version (기한 < 시작이면 P128).
-// 저장한 보기는 GET · POST · PUT · DELETE /projects/{key}/views. 보기 API 가 없는 서버(404, P 코드 아님)면 이 브라우저에만 남긴다 (나만).
-// 달력 보기의 프로젝트 일정은 GET /calendar-events?from&to&projectId.
 import { api, ApiError } from './client'
 import type { MemberRef, PageResponse } from './types'
 import { useResource } from './useResource'
 import { getDataMode } from '../lib/dataMode'
 
-// ───────────────────────── 날짜 (하루 = 정수) ─────────────────────────
-
 const DAY = 86400000
 
-/** 'YYYY-MM-DD' → 1970-01-01 부터 센 날 수 */
+// @jemin6372
+/** 'YYYY-MM-DD' 를 1970-01-01 부터 센 날 수로 바꾼다. */
 export const dayNum = (d: string) => Math.round(Date.parse(d.slice(0, 10) + 'T00:00:00Z') / DAY)
-/** 날 수 → 'YYYY-MM-DD' */
+/** 날 수를 'YYYY-MM-DD' 로 바꾼다. */
 export const dayStr = (n: number) => new Date(n * DAY).toISOString().slice(0, 10)
-/** 날 수 → 'M/D' */
+/** 날 수를 'M/D' 로 바꾼다. */
 export const dayMd = (n: number) => {
   const d = new Date(n * DAY)
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`
 }
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
-/** 날 수 → 'M/D (요일)' */
+/** 날 수를 'M/D (요일)' 로 바꾼다. */
 export const dayMdw = (n: number) => `${dayMd(n)} (${WEEKDAY[new Date(n * DAY).getUTCDay()]})`
-/** 오늘 (KST) 의 날 수 */
+/** 오늘(KST)의 날 수를 구한다. */
 export const todayNum = () => dayNum(new Date(Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }))
 
-// ───────────────────────── 화면 모양 ─────────────────────────
-
+/** 일정표 작업 상태. */
 export type SchedStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE'
 export const SCHED_STATUS_NAME: Record<SchedStatus, string> = { TODO: '할 일', IN_PROGRESS: '진행 중', REVIEW: '검토', DONE: '완료' }
 
+/** 일정표에 그릴 작업 한 건(시작 · 기한은 날 수). */
 export type SchedTask = {
   taskKey: string
   version: number
@@ -42,15 +34,14 @@ export type SchedTask = {
   assigneeId: number | null
   assignee: string | null
   milestoneId: number | null
-  /** 시작 (날 수). 시작일이 없으면 기한과 같고 startGuessed */
   start: number | null
-  /** 기한 (날 수). 없으면 null → '기한 없음' */
   due: number | null
   startGuessed: boolean
   overdue: boolean
   checklist: { done: number; total: number } | null
 }
 
+/** 일정표에 그릴 마일스톤 한 건. */
 export type SchedMilestone = {
   id: number
   name: string
@@ -62,8 +53,10 @@ export type SchedMilestone = {
   total: number
 }
 
+/** 일정표 담당자 줄의 참여자. */
 export type SchedMember = { memberId: number; name: string; role: 'MANAGER' | 'MEMBER'; note?: string }
 
+/** 프로젝트 일정표 화면 데이터. */
 export type ScheduleData = {
   projectId: number
   projectKey: string
@@ -72,14 +65,11 @@ export type ScheduleData = {
   members: SchedMember[]
   milestones: SchedMilestone[]
   tasks: SchedTask[]
-  /** 작업을 고칠 수 있는지 (기간 끌기 · 담당자 바꾸기) */
   canEdit: boolean
-  /** 서버가 작업 시작일(startOn)을 주고받는지 — 아니면 시작 쪽 끌기를 막는다 */
   supportsStart: boolean
 }
 
-// ───────────────────────── 서버 응답 ─────────────────────────
-
+/** 일정표에 필요한 프로젝트 상세 응답 칸. */
 type ProjectDto = {
   projectId: number
   projectKey: string
@@ -88,6 +78,7 @@ type ProjectDto = {
   members: { member: MemberRef; role: 'MANAGER' | 'MEMBER' | 'FORMER' }[]
   permissions: { canManage: boolean; canWriteTasks: boolean }
 }
+/** 일정표에 필요한 마일스톤 응답 칸. */
 type MilestoneDto = {
   milestoneId: number
   name: string
@@ -97,6 +88,7 @@ type MilestoneDto = {
   overdue: boolean
   progress: { done: number; total: number; ratio: number }
 }
+/** 일정표에 필요한 작업 카드 응답 칸. */
 type TaskCardDto = {
   taskKey: string
   title: string
@@ -110,6 +102,7 @@ type TaskCardDto = {
   version: number
 }
 
+/** 작업 카드 응답을 일정표 작업으로 바꾼다. */
 const toTask = (x: TaskCardDto): SchedTask => {
   const due = x.dueOn ? dayNum(x.dueOn) : null
   const start = x.startOn ? dayNum(x.startOn) : due
@@ -129,7 +122,7 @@ const toTask = (x: TaskCardDto): SchedTask => {
   }
 }
 
-/** 마일스톤 시작: startOn → 없으면 바로 앞 마일스톤 기한 다음 날 → 프로젝트 시작일 → 그 마일스톤 작업 중 가장 이른 날 */
+/** 마일스톤마다 시작일을 정해 붙인다: startOn → 앞 마일스톤 기한 다음 날 → 프로젝트 시작일 → 그 마일스톤 작업 중 가장 이른 날. */
 function withMilestoneStarts(list: MilestoneDto[], projectStart: number | null, tasks: SchedTask[]): SchedMilestone[] {
   const sorted = [...list].sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'))
   let prevDue: number | null = null
@@ -153,6 +146,7 @@ function withMilestoneStarts(list: MilestoneDto[], projectStart: number | null, 
   })
 }
 
+/** 프로젝트 작업을 모든 페이지 받아 모은다. */
 async function fetchTasks(projectKey: string) {
   const out: TaskCardDto[] = []
   for (let page = 0; page < 10; page++) {
@@ -165,6 +159,7 @@ async function fetchTasks(projectKey: string) {
   return out
 }
 
+/** 프로젝트 · 마일스톤 · 작업을 받아 일정표 데이터를 만든다. */
 async function fetchSchedule(key: string): Promise<ScheduleData> {
   const k = encodeURIComponent(key)
   const [p, ms, cards] = await Promise.all([
@@ -190,13 +185,11 @@ async function fetchSchedule(key: string): Promise<ScheduleData> {
     milestones: withMilestoneStarts(ms.milestones, projectStart, tasks),
     tasks,
     canEdit: p.permissions.canWriteTasks || p.permissions.canManage,
-    // 서버는 시작일(startOn)을 늘 받는다 (V20261119_08). 작업이 없거나 시작일이 null 이라 키가 빠져도 지원으로 본다
     supportsStart: true,
   }
 }
 
-// ───────────────────────── 목업 (오늘 기준으로 날짜를 만든다) ─────────────────────────
-
+/** 오늘을 기준으로 목업 일정표 데이터를 만든다. */
 function mockSchedule(key: string | undefined): ScheduleData {
   const T = todayNum()
   const members: SchedMember[] = [
@@ -256,16 +249,14 @@ function mockSchedule(key: string | undefined): ScheduleData {
   }
 }
 
-/** 일정표 데이터 */
+/** 프로젝트 일정표 데이터를 불러온다. */
 export function useSchedule(key: string | undefined) {
   return useResource<ScheduleData>(['schedule', key], () => mockSchedule(key), () => fetchSchedule(key ?? ''))
 }
 
-// ───────────────────────── 고치기 ─────────────────────────
-
+/** 작업 상세 응답 중 version. */
 type TaskDetailDto = { version: number }
 
-/** 서버 오류 코드 → 화면 문구 (서버 문구가 비어 있을 때만) */
 const CODE_MESSAGE: Record<string, string> = {
   P128: '작업 기한은 시작일과 같거나 뒤여야 해요.',
   P042: '마일스톤 기한은 시작일과 같거나 뒤여야 해요.',
@@ -274,10 +265,10 @@ const CODE_MESSAGE: Record<string, string> = {
   P045: '같은 이름의 보기가 있어요. 다른 이름을 써 주세요.',
   P046: '보기는 한 사람이 프로젝트마다 30개, 공유 보기는 프로젝트마다 30개까지 저장할 수 있어요.',
 }
-/** 화면에 보여 줄 오류 문구 */
+/** 오류를 화면 문구로 바꾼다(서버 메시지 → 코드별 문구 → fallback). */
 export const scheduleError = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message || CODE_MESSAGE[e.code] || fallback : fallback)
 
-/** 작업 기간 바꾸기 (PATCH /tasks/{key}). 시작일은 서버가 받을 때만 보낸다. 새 version 을 돌려준다 */
+/** 작업 기간을 바꾸고(PATCH /tasks/{key}) 새 version 을 돌려준다. 시작일은 서버가 받을 때만 보낸다. */
 export async function saveTaskDates(taskKey: string, version: number, dates: { start: number | null; due: number | null }, withStart: boolean) {
   const body: Record<string, unknown> = { version, dueOn: dates.due === null ? null : dayStr(dates.due) }
   if (withStart) body.startOn = dates.start === null ? null : dayStr(dates.start)
@@ -285,36 +276,38 @@ export async function saveTaskDates(taskKey: string, version: number, dates: { s
   return r.version
 }
 
-/** 담당자 바꾸기 (null = 담당 없음) */
+/** 작업 담당자를 바꾸고(null 이면 담당 없음) 새 version 을 돌려준다. */
 export async function saveTaskAssignee(taskKey: string, version: number, assigneeId: number | null) {
   const r = await api<TaskDetailDto>(`/tasks/${encodeURIComponent(taskKey)}`, { method: 'PATCH', body: { version, assigneeMemberId: assigneeId } })
   return r.version
 }
 
-// ───────────────────────── 저장한 보기 ─────────────────────────
-
+/** 일정표 보기 종류: 간트 · 담당자 · 마일스톤 · 달력. */
 export type ViewType = 'GANTT' | 'MEMBER' | 'MILESTONE' | 'CALENDAR'
+/** 일정표 눈금: 주 · 달 · 분기. */
 export type ViewScale = 'WEEK' | 'MONTH' | 'QUARTER'
+/** 일정표 보기 거르기 값. */
 export type ViewFilters = { milestoneId?: number | null; assigneeId?: number | null; hideDone?: boolean }
+/** 저장한 일정표 보기. 서버 보기면 숫자 ID, 이 브라우저에만 있으면 'local-…' ID 다. */
 export type ScheduleView = {
-  /** 서버 보기면 숫자, 이 브라우저에만 있으면 'local-…' */
   viewId: number | string
   name: string
   scope: 'PRIVATE' | 'PROJECT'
   viewType: ViewType
   scale: ViewScale
   filters: ViewFilters
-  /** 내가 만든 보기 */
   mine: boolean
-  /** 내가 고치거나 지울 수 있는지 (공유 보기는 프로젝트 관리자) */
   editable: boolean
-  /** 서버에 없어 이 브라우저에만 저장됨 */
   local?: boolean
 }
+/** 새로 저장할 일정표 보기 값. */
 export type NewScheduleView = Pick<ScheduleView, 'name' | 'scope' | 'viewType' | 'scale' | 'filters'>
+/** 보기 목록과 서버가 보기 API 를 지원하는지 · 공유할 수 있는지. */
 export type ViewList = { views: ScheduleView[]; serverSupported: boolean; canShare: boolean }
 
+/** 브라우저 저장소에 보기를 둘 키를 만든다. */
 const localKey = (projectKey: string) => `iturtle.scheduleViews.${projectKey}`
+/** 이 브라우저에 저장한 보기 목록을 읽는다(못 읽으면 빈 목록). */
 function readLocal(projectKey: string): ScheduleView[] {
   try {
     const raw = localStorage.getItem(localKey(projectKey))
@@ -323,17 +316,17 @@ function readLocal(projectKey: string): ScheduleView[] {
     return []
   }
 }
+/** 이 브라우저에 보기 목록을 쓴다(실패해도 무시한다). */
 function writeLocal(projectKey: string, views: ScheduleView[]) {
   try {
     localStorage.setItem(localKey(projectKey), JSON.stringify(views))
   } catch {
-    // 저장소를 못 쓰는 브라우저(사생활 보호 창 등)는 이번 화면에서만 기억한다
   }
 }
-/** 보기 API 자체가 없는 서버. P043 처럼 '그 보기가 없다' 는 진짜 오류라 대체하지 않는다 */
+/** 보기 API 자체가 없는 서버의 오류인지 본다. P043 처럼 '그 보기가 없다' 는 진짜 오류라 대체하지 않는다. */
 const noViewApi = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405) && !e.code.startsWith('P')
 
-/** SavedViewResponse — filters 는 JSON 객체 문자열 */
+/** 저장한 보기 응답(SavedViewResponse). filters 는 JSON 객체 문자열이다. */
 type ViewDto = {
   viewId: number
   name: string
@@ -346,6 +339,7 @@ type ViewDto = {
   editable: boolean
   updatedAt: string
 }
+/** filters JSON 문자열을 거르기 값으로 읽는다(깨졌으면 빈 값). */
 function parseFilters(raw: string | null): ViewFilters {
   if (!raw) return {}
   try {
@@ -355,6 +349,7 @@ function parseFilters(raw: string | null): ViewFilters {
     return {}
   }
 }
+/** 보기 응답을 화면 보기로 바꾼다. */
 const fromDto = (v: ViewDto): ScheduleView => ({
   viewId: v.viewId,
   name: v.name,
@@ -365,14 +360,15 @@ const fromDto = (v: ViewDto): ScheduleView => ({
   mine: v.mine,
   editable: v.editable,
 })
-/** SavedViewRequest — filters 는 빈 값을 빼고 JSON 문자열로 */
+/** 보기를 요청 본문으로 바꾼다. filters 는 빈 값을 빼고 JSON 문자열로 보낸다. */
 const toBody = (v: NewScheduleView) => {
   const filters = Object.fromEntries(Object.entries(v.filters).filter(([, x]) => x !== null && x !== undefined))
   return { name: v.name, scope: v.scope, viewType: v.viewType, scale: v.scale, filters: JSON.stringify(filters) }
 }
+/** 프로젝트 보기 API 경로를 만든다. */
 const viewsPath = (projectKey: string) => `/projects/${encodeURIComponent(projectKey)}/views`
 
-/** 서버 보기 + 이 브라우저에만 있는 보기 */
+/** 서버 보기와 이 브라우저에만 있는 보기를 합쳐 불러온다. 서버가 보기 API 를 지원하는지도 알려 준다. */
 export async function listViews(projectKey: string): Promise<ViewList> {
   const local = readLocal(projectKey)
   if (getDataMode() !== 'live') return { views: local, serverSupported: false, canShare: false }
@@ -385,15 +381,15 @@ export async function listViews(projectKey: string): Promise<ViewList> {
   }
 }
 
+/** 보기를 만든다. 서버가 지원하면 서버에, 아니면 이 브라우저에 저장한다. */
 export async function createView(projectKey: string, view: NewScheduleView, serverSupported: boolean): Promise<ScheduleView> {
   if (serverSupported && getDataMode() === 'live') return fromDto(await api<ViewDto>(viewsPath(projectKey), { method: 'POST', body: toBody(view) }))
-  // 브라우저에만 남기는 보기는 '나만' 으로 둔다 (다른 사람에게 보일 수 없다)
   const saved: ScheduleView = { ...view, scope: 'PRIVATE', viewId: `local-${Date.now()}`, mine: true, editable: true, local: true }
   writeLocal(projectKey, [...readLocal(projectKey), saved])
   return saved
 }
 
-/** 보기 덮어쓰기 (이름 · 범위 · 보기 설정 전부) */
+/** 보기를 덮어쓴다(이름 · 범위 · 보기 설정 전부). */
 export async function updateView(projectKey: string, view: ScheduleView, next: NewScheduleView): Promise<ScheduleView> {
   if (view.local) {
     const saved: ScheduleView = { ...view, ...next, scope: 'PRIVATE' }
@@ -403,6 +399,7 @@ export async function updateView(projectKey: string, view: ScheduleView, next: N
   return fromDto(await api<ViewDto>(`${viewsPath(projectKey)}/${view.viewId}`, { method: 'PUT', body: toBody(next) }))
 }
 
+/** 보기를 지운다(브라우저 보기면 브라우저에서, 서버 보기면 서버에서). */
 export async function deleteView(projectKey: string, view: ScheduleView) {
   if (view.local) {
     writeLocal(projectKey, readLocal(projectKey).filter((v) => v.viewId !== view.viewId))
@@ -411,11 +408,10 @@ export async function deleteView(projectKey: string, view: ScheduleView) {
   await api<void>(`${viewsPath(projectKey)}/${view.viewId}`, { method: 'DELETE' })
 }
 
-// ───────────────────────── 달력: 프로젝트 일정 ─────────────────────────
-
+/** 달력 칸에 그릴 일정 한 건. */
 export type SchedEvent = { id: string; day: number; endDay: number; title: string; time: string | null; color: string | null; typeCode: string | null }
 
-/** OccurrenceResponse (필요한 것만) */
+/** 일정 응답(OccurrenceResponse) 중 필요한 칸. */
 type OccurrenceDto = {
   eventId: number
   occurrenceStartsAt: string
@@ -428,9 +424,12 @@ type OccurrenceDto = {
   startsOn?: string
   endsOn?: string
 }
+/** ISO 시각의 KST 날짜를 날 수로 바꾼다. */
 const kstDay = (iso: string) => dayNum(new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }))
+/** ISO 시각을 KST 'HH:mm' 으로 바꾼다. */
 const kstTime = (iso: string) => new Date(iso).toLocaleTimeString('sv-SE', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' })
 
+/** 오늘을 기준으로 목업 일정을 만든다. */
 function mockEvents(): SchedEvent[] {
   const T = todayNum()
   const e = (id: string, d: number, title: string, time: string | null, typeCode = 'MEETING', color: string | null = null): SchedEvent => ({ id, day: T + d, endDay: T + d, title, time, color, typeCode })
@@ -445,7 +444,7 @@ function mockEvents(): SchedEvent[] {
   ]
 }
 
-/** 달력 칸에 그릴 이 프로젝트의 일정 (from · to 는 날 수, to 포함) */
+/** 달력 칸에 그릴 이 프로젝트 일정을 불러온다(from · to 는 날 수, to 포함). */
 export function useProjectEvents(projectId: number, from: number, to: number) {
   return useResource<SchedEvent[]>(
     ['schedule-events', projectId, from, to],
@@ -458,7 +457,6 @@ export function useProjectEvents(projectId: number, from: number, to: number) {
         const start = o.allDay && o.startsOn ? dayNum(o.startsOn) : kstDay(o.occurrenceStartsAt ?? o.startsAt)
         const end = o.allDay && o.endsOn ? dayNum(o.endsOn) : start
         return {
-          // 고치기 창을 열 때 eventRefOf 로 나눈다 (캘린더와 같은 모양)
           id: `${o.eventId}@${o.occurrenceStartsAt}`,
           day: start,
           endDay: Math.max(end, start),

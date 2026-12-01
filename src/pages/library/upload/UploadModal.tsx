@@ -20,13 +20,14 @@ import {
 import f from '../../../components/form/form.module.css'
 import s from './UploadModal.module.css'
 
+// @jemin6372 @gaeul2854
+/** 올리기 창에서 파일 하나의 올림 상태 · 진행률 · 남은 시간 어림 · 취소 핸들을 담는다. */
 type Item = {
   id: number
   file: File
   status: 'waiting' | 'uploading' | 'done' | 'failed' | 'too-big'
   ratio: number
   startedAt: number
-  /** 남은 시간(초) 어림 — 진행률을 받을 때 계산 */
   leftSec?: number | null
   publicId?: string
   error?: string
@@ -35,15 +36,16 @@ type Item = {
 
 const IMAGE = /^image\//
 const ARCHIVE = /\.(zip|tar|gz|7z|rar)$/i
+/** 파일 종류(이미지 · 압축 · 그 밖)에 맞는 아이콘을 고른다. */
 const fileIcon = (file: File) => (IMAGE.test(file.type) ? Image : ARCHIVE.test(file.name) ? Archive : FileText)
+/** 파일 이름에서 확장자를 떼어 자료 제목으로 쓴다. */
 const titleOf = (name: string) => name.replace(/\.[^.]+$/, '') || name
 
 let seq = 0
 
 /**
- * 자료 올리기 (Penpot 06 "자료 올리기"). 파일마다 자료 하나가 된다 — 제목은 파일 이름(확장자 뺌).
- * 고른 즉시 Garage 로 올리고(파일별 진행 막대 · 취소), "완료"를 누르면 올라간 파일로 자료를 만든다.
- * projectKey 를 주면 그 프로젝트로 고정한다 (프로젝트 "자료" 탭).
+ * 자료 올리기 창을 그린다. 고른 즉시 파일마다 Garage 로 올리고(진행 막대 · 취소), 완료를 누르면 파일마다 자료 하나를 만든다.
+ * projectKey 를 주면 그 프로젝트로 고정한다(프로젝트 자료 탭). UploadModalHost 가 연다.
  */
 export function UploadModal({ projectKey: fixedProject, onClose }: { projectKey?: string | null; onClose: () => void }) {
   const live = getDataMode() === 'live'
@@ -68,7 +70,6 @@ export function UploadModal({ projectKey: fixedProject, onClose }: { projectKey?
   const maxBytes = (policy?.maxFileMb ?? 200) * 1024 * 1024
   const maxAtOnce = policy?.maxFilesPerUpload ?? 10
 
-  // 카테고리를 고르지 않았으면 서버 목록의 첫 값
   const categoryCode = category || categories[0]?.code || ''
 
   const patch = useCallback((id: number, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x))), [])

@@ -3,6 +3,8 @@ import { Avatar, Button, Chip, Note } from '../../../components/ui'
 import type { Minute } from '../../../mocks/minutes'
 import s from '../MinutesPage.module.css'
 
+// @jemin6372
+/** 회의록 머리가 받는 회의록 · 수정 권한 · 오류 · 수정 동작이다. */
 type Props = {
   m: Minute
   canEdit: boolean
@@ -10,7 +12,10 @@ type Props = {
   onEdit: () => void
 }
 
-/** 제목 · 수정 버튼(쓰기 화면으로) · 일시 · 장소 · 일정 · 참석/불참 */
+/**
+ * 회의록 제목 · 수정 버튼 · 일시 · 장소 · 연결 일정 · 참석/불참자를 그린다.
+ * 회의록 화면이 쓰고, 수정 버튼은 쓰기 화면으로 넘긴다.
+ */
 export function MinuteHeader({ m, canEdit, error, onEdit }: Props) {
   return (
     <>

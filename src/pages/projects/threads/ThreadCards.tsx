@@ -8,7 +8,11 @@ import s from './cards.module.css'
 
 const VISIBILITY_NAME = { LAB: '공용', PROJECT_MEMBERS: '참여자만', PRIVATE: '나만' } as const
 
-/** 글에 연결한 자료실 자료 (ERP-18 · 23). 볼 수 없거나 지운 자료는 제목 없이 "볼 수 없는 자료" */
+// @jemin6372
+/**
+ * 글에 연결한 자료실 자료를 카드로 보여 준다. 볼 수 없거나 지운 자료는 "볼 수 없는 자료"로 둔다.
+ * 글 상세가 쓴다.
+ */
 export function DocumentCards({ documents, onEdit }: { documents: ThreadDocumentCard[]; onEdit?: () => void }) {
   if (documents.length === 0 && !onEdit) return null
   return (
@@ -48,8 +52,8 @@ export function DocumentCards({ documents, onEdit }: { documents: ThreadDocument
 }
 
 /**
- * 본문에서 링크한 자리에 들어가는 스레드 인용 카드 (ERP-32). 처음에는 제목 한 줄로 접혀 있고 눌러서 펼친다.
- * 볼 수 없거나 없는 글은 "볼 수 없는 스레드".
+ * 본문에서 링크한 자리에 다른 스레드 인용 카드를 넣고, 제목 한 줄로 접었다가 누르면 펼친다.
+ * 볼 수 없거나 없는 글은 "볼 수 없는 스레드"로 둔다. 글 상세가 쓴다.
  */
 export function ThreadQuote({ m }: { m: ThreadMentionCard }) {
   const [open, setOpen] = useState(false)
@@ -83,7 +87,10 @@ export function ThreadQuote({ m }: { m: ThreadMentionCard }) {
   )
 }
 
-/** 본문에서 찾지 못한 언급 (코드 블록 안 등)의 미리보기 (ERP-20 · 21). 볼 수 없거나 없는 글은 "볼 수 없는 스레드" */
+/**
+ * 본문에서 자리를 찾지 못한 언급(코드 블록 안 등)을 미리보기 카드로 모아 보여 준다.
+ * 볼 수 없거나 없는 글은 "볼 수 없는 스레드"로 둔다. 글 상세가 쓴다.
+ */
 export function MentionCards({ mentions }: { mentions: ThreadMentionCard[] }) {
   if (mentions.length === 0) return null
   return (

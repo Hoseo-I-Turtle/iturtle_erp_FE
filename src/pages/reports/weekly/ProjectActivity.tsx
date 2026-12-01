@@ -3,13 +3,20 @@ import type { GithubActivity, MyWeekReport, ReportTaskChip } from '../../../api/
 import { TaskBox } from './TaskBox'
 import s from '../WeeklyReportPage.module.css'
 
+// @jemin6372
+/** GitHub 활동 표의 줄 목록 타입이다. */
 type GithubRows = GithubActivity['rows']
+/** 작업 칩을 읽기만 할지, 빼고 되돌리는 동작을 줄지 정하는 값이다. */
 type ActivityActions = {
   readOnly?: boolean
   onRemoveTask?: (key: string) => void
   onRestoreTask?: (key: string) => void
 }
 
+/**
+ * 프로젝트 하나의 그 주 작업 칩과 GitHub 저장소 · 브랜치별 커밋 · 증감 줄을 그린다.
+ * 보고 프로젝트 칸이 쓴다.
+ */
 export function ProjectActivity({
   tasks,
   excluded = [],
@@ -47,7 +54,10 @@ export function ProjectActivity({
   )
 }
 
-/** 보고 칸이 없는 프로젝트에도 그 주의 작업과 GitHub 활동이 있을 수 있다. */
+/**
+ * 보고 칸이 없는 프로젝트의 그 주 작업과 GitHub 활동을 프로젝트별 구역으로 따로 보여 준다.
+ * 주간 보고 화면과 남의 보고 보기가 쓴다.
+ */
 export function AdditionalProjectActivity({
   report,
   github,

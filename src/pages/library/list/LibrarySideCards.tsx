@@ -3,7 +3,8 @@ import { Card, ListItem, SectionHead } from '../../../components/ui'
 import type { LibraryData } from '../../../api/content'
 import s from '../LibraryPage.module.css'
 
-/** 고정 자료 */
+// @jemin6372
+/** 고정된 자료 목록 카드를 그린다. LibraryPage 곁 칸에 둔다. */
 export function PinnedDocsCard({ pinnedDocs }: { pinnedDocs: LibraryData['pinnedDocs'] }) {
   return (
     <Card>
@@ -21,7 +22,7 @@ export function PinnedDocsCard({ pinnedDocs }: { pinnedDocs: LibraryData['pinned
   )
 }
 
-/** 해결 안 된 질문 */
+/** 아직 해결 안 된 질문 목록 카드를 그린다. LibraryPage 곁 칸에 둔다. */
 export function UnresolvedCard({ unresolved }: { unresolved: LibraryData['unresolved'] }) {
   return (
     <Card>
@@ -39,7 +40,7 @@ export function UnresolvedCard({ unresolved }: { unresolved: LibraryData['unreso
   )
 }
 
-/** 많이 쓰는 태그 (누르면 그 태그로 거르기, 다시 누르면 풀기) */
+/** 많이 쓰는 태그 카드를 그린다. 누르면 그 태그로 거르고, 다시 누르면 푼다. */
 export function PopularTagsCard({ popularTags, tag, onTag }: { popularTags: string[]; tag: string; onTag: (t: string) => void }) {
   return (
     <Card>

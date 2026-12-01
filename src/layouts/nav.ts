@@ -12,7 +12,10 @@ import {
 } from 'lucide-react'
 import { ADMIN_TAB_AUTHORITIES, canSeeAdminTab } from '../api/admin'
 
+// @jemin6372 @gaeul2854
+/** 사이드바 메뉴 한 칸. */
 export type NavItem = { to: string; label: string; icon: LucideIcon; badge?: number }
+/** 사이드바 메뉴 묶음(제목과 칸들). */
 export type NavSection = { title?: string; items: NavItem[] }
 
 export const NAV: NavSection[] = [
@@ -44,17 +47,13 @@ export const NAV: NavSection[] = [
   },
 ]
 
-/** 관리 탭 키 (AdminLayout 의 탭 · admin.ts 의 ADMIN_TAB_AUTHORITIES 와 같다) */
 export const ADMIN_TABS = Object.keys(ADMIN_TAB_AUTHORITIES)
 
-/** 내 역할로 볼 수 있는 관리 탭. roles 가 null(목업)이면 모두 */
+/** 내 역할로 볼 수 있는 관리 탭을 고른다. roles 가 null(목업)이면 모두 보인다. */
 export const visibleAdminTabs = (roles: readonly string[] | null) =>
   roles === null ? ADMIN_TABS : ADMIN_TABS.filter((tab) => canSeeAdminTab(tab, roles))
 
-/**
- * 사이드바 메뉴. 관리 메뉴는 볼 수 있는 관리 탭이 하나라도 있을 때만 (GET /members/me 의 roles 로 판단).
- * roles 가 undefined(아직 불러오는 중)면 관리 메뉴를 감춰 둔다.
- */
+/** 사이드바 메뉴를 만든다. 관리 메뉴는 볼 수 있는 관리 탭이 있을 때만 넣고, roles 를 아직 불러오는 중이면 감춘다. */
 export function navFor(roles: readonly string[] | null | undefined): NavSection[] {
   if (roles !== undefined && visibleAdminTabs(roles).length > 0) return NAV
   return NAV.filter((section) => !section.items.some((item) => item.to === '/admin'))

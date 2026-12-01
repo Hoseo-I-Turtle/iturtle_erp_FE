@@ -25,9 +25,10 @@ import { MemberTable, type MemberFilter } from './members/MemberTable'
 import type { SelectedMember } from './members/types'
 import a from './admin.module.css'
 
+// @jemin6372 @gaeul2854
+/** 관리 › 구성원 화면. 데이터를 불러오는 동안 · 오류를 보여 주고 다 받으면 관리 화면을 그린다. */
 export function AdminMembersPage() {
   const res = useAdminMembers()
-  // 구성원 추가 모달이 만들면 다시 불러온다
   useEffect(() => onMembersChanged(res.reload), [res.reload])
   return (
     <Loadable resource={res} label="구성원 목록">
@@ -36,12 +37,12 @@ export function AdminMembersPage() {
   )
 }
 
+/** 구성원 관리 화면: 목록 거르기 · 고른 구성원의 권한 고치기와 계정 처리를 맡는다. ?member= 로 오면 그 사람을 먼저 고른다. */
 function AdminMembersView({ data }: { data: AdminMembersData }) {
   const ROLES = data.roles
   const [members, setMembers] = useState(data.members)
   const [filter, setFilter] = useState<MemberFilter>('ACTIVE')
   const [q, setQ] = useState('')
-  // ?member=12 로 들어오면 그 사람을 고른다 (관리 › Cloudflare 의 "이메일 넣기", ERP-37)
   const [params] = useSearchParams()
   const linked = Number(params.get('member'))
   const [selectedId, setSelectedId] = useState(() =>
@@ -70,23 +71,18 @@ function AdminMembersView({ data }: { data: AdminMembersData }) {
     [members, filter, q],
   )
   const base = members.find((m) => m.memberId === selectedId) ?? members[0]
-  // 역할 · 프리셋 · GitHub 는 고른 사람마다 상세(2-2)로 불러온다
   const detail = useAdminMemberDetail(base)
-  // 같이 가질 수 없는 역할 규칙과 이미 둘 다 가진 사람 (3-12, 경고용 — 자동으로 빼지 않음)
   const conflicts = useRoleConflicts()
   if (!base) return <Empty>구성원이 없어요.</Empty>
   const sel: SelectedMember = { ...base, ...(detail.data ?? {}) }
   const roles = draftRoles ?? sel.roles
-  // 적용할 프리셋: 고르지 않았으면 이미 적용한 첫 프리셋 (빠진 역할 채우기)
   const pick = presetPick ?? data.presets.find((p) => sel.presets.includes(p.name))?.id ?? data.presets[0]?.id ?? ''
 
-  /** 목록과 상세를 함께 고친다 (화면에서 바로 반영) */
   const update = (id: number, patch: Partial<SelectedMember>) => {
     const p = patch.roles ? { ...patch, roleCount: patch.roles.length } : patch
     setMembers((ms) => ms.map((m) => (m.memberId === id ? { ...m, ...p } : m)))
     if (id === base.memberId) detail.setData((d) => ({ ...d, ...p }))
   }
-  /** 실서버면 저장을 부르고, 실패하면 알리고 되돌린다 */
   const run = async (call: () => Promise<unknown>, revert: () => void) => {
     setErr('')
     try {
@@ -106,11 +102,9 @@ function AdminMembersView({ data }: { data: AdminMembersData }) {
   }
   const toggleRole = (code: string) => setDraftRoles(roles.includes(code) ? roles.filter((r) => r !== code) : [...roles, code])
 
-  /** 3-5 프리셋 적용: 역할을 프리셋 역할로 덮어쓴다 (프리셋에 없는 역할은 빠짐, ERP-51) */
   const applyPresets = async () => {
     const p = data.presets.find((x) => x.id === pick)
     if (!p) return setErr('적용할 프리셋을 골라 주세요.')
-    // 목업: 고치는 중인 역할을 프리셋 역할로 바꾼다 (저장은 "역할 저장")
     if (!isLive()) return setDraftRoles([...p.roles])
     const id = sel.memberId
     setErr('')
@@ -118,7 +112,6 @@ function AdminMembersView({ data }: { data: AdminMembersData }) {
       const r = await applyPreset(id, Number(p.id))
       update(id, {
         roles: r.roles,
-        // 덮어쓰기라 적용한 프리셋은 이것 하나만 남는다
         presets: [p.name],
         presetIds: [Number(p.id)],
       })
@@ -168,7 +161,6 @@ function AdminMembersView({ data }: { data: AdminMembersData }) {
     )
   }
 
-  /** Cloudflare 가입 이메일 (ERP-37): 30초 안에 관리 › Cloudflare 허용 목록에 반영된다 */
   const saveEmail = async (email: string) => {
     const id = sel.memberId
     setErr('')
@@ -192,7 +184,6 @@ function AdminMembersView({ data }: { data: AdminMembersData }) {
     )
   }
 
-  // 구분만 바꾼다. 권한은 그대로 (MEM-1-08)
   const changeMemberType = (v: AdminRow['memberType']) => {
     const id = sel.memberId
     const prev = sel.memberType

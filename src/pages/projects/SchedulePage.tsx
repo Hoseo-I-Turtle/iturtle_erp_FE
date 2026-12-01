@@ -1,5 +1,3 @@
-// 프로젝트 일정표 — Penpot "06 Screens · 추가" 의 일정표 (간트) · (담당자별) · (마일스톤) 화면.
-// 축은 % 로 그려 카드 너비에 맞춰 늘어난다. 끌기는 그때 트랙 너비를 재서 픽셀 → 날 수로 바꾼다.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -53,9 +51,10 @@ import { eventRefOf, openEventEditor, useEventsChanged } from '../../api/calenda
 import { EventEditorHost } from '../calendar/EventModal'
 import s from './SchedulePage.module.css'
 
-/** 달력에서 작업을 끌어 옮길 때의 dataTransfer 종류 */
 const TASK_DRAG = 'text/x-iturtle-task'
 
+// @jemin6372 @gaeul2854
+/** 프로젝트 일정표 화면이다. 일정 데이터를 불러와 보기를 그리고, 일정 편집 창을 함께 둔다. */
 export function SchedulePage() {
   const { key } = useParams()
   const res = useSchedule(key)
@@ -69,21 +68,25 @@ export function SchedulePage() {
   )
 }
 
-// ───────────────────────── 축 ─────────────────────────
-
+/** 시간 축 위 눈금 하나(날짜 번호와 글자)를 나타낸다. */
 type Tick = { day: number; label?: string }
+/** 일정표 가로축(시작일 · 날 수 · 큰 눈금 · 작은 눈금)을 나타낸다. */
 type Axis = { start: number; days: number; major: Tick[]; minor: Tick[] }
 
+/** 날 번호를 [연, 월, 일] 숫자로 바꾼다. */
 const ymd = (n: number) => dayStr(n).split('-').map(Number) as [number, number, number]
+/** 그 연 · 월 1일의 날 번호를 돌려준다. */
 const monthStart = (y: number, m: number) => dayNum(`${y}-${String(m).padStart(2, '0')}-01`)
-/** n 이 든 달의 1일에서 k 달 뒤 1일 */
+/** n 이 든 달의 1일에서 k 달 뒤 1일의 날 번호를 돌려준다. */
 const addMonths = (n: number, k: number) => {
   const [y, m] = ymd(n)
   const t = y * 12 + (m - 1) + k
   return monthStart(Math.floor(t / 12), (t % 12) + 1)
 }
+/** n 이 든 주의 월요일 날 번호를 돌려준다. */
 const mondayOf = (n: number) => n - ((new Date(n * 86400000).getUTCDay() + 6) % 7)
 
+/** 범위 안 각 달의 1일에 월 눈금을 만든다. 연도 표시를 켜면 첫 눈금과 1월에 연도를 붙인다. */
 function monthTicks(from: number, to: number, withYear: boolean): Tick[] {
   const out: Tick[] = []
   for (let d = addMonths(from, 0); d < to; d = addMonths(d, 1)) {
@@ -94,6 +97,7 @@ function monthTicks(from: number, to: number, withYear: boolean): Tick[] {
   return out
 }
 
+/** 눈금 단위(주 · 월 · 분기)와 기준일로 보여 줄 축 범위와 눈금들을 만든다. */
 function makeAxis(scale: ViewScale, anchor: number): Axis {
   if (scale === 'WEEK') {
     const start = mondayOf(anchor) - 14
@@ -120,24 +124,24 @@ function makeAxis(scale: ViewScale, anchor: number): Axis {
   return { start, days: end - start, major, minor: monthTicks(start, end, false).map((t) => ({ ...t, label: t.label?.replace(/^.*년 /, '') })) }
 }
 
-/** 이전 · 다음: 주 = 4주, 월 = 3달, 분기 = 한 분기 */
+/** 이전 · 다음으로 기준일을 옮긴다. 주는 4주, 월 · 분기는 3달씩이다. */
 const shiftAnchor = (scale: ViewScale, anchor: number, dir: number) => (scale === 'WEEK' ? anchor + dir * 28 : addMonths(anchor, dir * 3))
 
+/** 날 번호를 "YYYY년 M월" 글로 바꾼다. */
 const monthLabel = (n: number) => {
   const [y, m] = ymd(n)
   return `${y}년 ${m}월`
 }
 
+/** 축의 첫날 · 끝날을 "YYYY.MM.DD – YYYY.MM.DD" 글로 바꾼다. */
 const rangeLabel = (a: Axis) => {
   const [y1, m1, d1] = ymd(a.start)
   const [y2, m2, d2] = ymd(a.start + a.days - 1)
   return `${y1}.${String(m1).padStart(2, '0')}.${String(d1).padStart(2, '0')} – ${y2}.${String(m2).padStart(2, '0')}.${String(d2).padStart(2, '0')}`
 }
 
-/** 날 → 트랙 안 % (범위 밖이면 0 · 100 으로 자른다) */
+/** 날을 트랙 안 위치 %로 바꾼다. 범위 밖이면 0 · 100 으로 자른다. */
 const pctOf = (a: Axis, d: number) => Math.min(100, Math.max(0, ((d - a.start) / a.days) * 100))
-
-// ───────────────────────── 화면 ─────────────────────────
 
 const VIEWS: { value: ViewType; label: string; icon: LucideIcon }[] = [
   { value: 'GANTT', label: '간트', icon: ChartGantt },
@@ -157,8 +161,13 @@ const SUBTITLE: Record<ViewType, string> = {
   CALENDAR: '달력으로 기한을 봐요',
 }
 
+/** 끌기 중인 작업의 미리보기 값(시작 · 기한 · 바뀐 담당자)이다. */
 type Preview = { taskKey: string; start: number | null; due: number | null; assigneeId?: number | null }
 
+/**
+ * 보기 종류 · 눈금 · 필터 · 저장한 보기 툴바와 고른 보기(간트 · 담당자별 · 마일스톤 · 달력)를 그린다.
+ * 끌어서 바꾼 기간 · 담당자를 먼저 화면에 반영하고 저장하며, 실패하면 다시 불러온다.
+ */
 function ScheduleView({ d, res }: { d: ScheduleData; res: Resource<ScheduleData> }) {
   const today = todayNum()
   const [viewType, setViewType] = useState<ViewType>('GANTT')
@@ -173,7 +182,6 @@ function ScheduleView({ d, res }: { d: ScheduleData; res: Resource<ScheduleData>
   const milestoneName = (id: number | null | undefined) => d.milestones.find((m) => m.id === id)?.name ?? ''
   const memberName = (id: number | null | undefined) => d.members.find((m) => m.memberId === id)?.name ?? ''
 
-  // 끌기 중이면 그 작업은 미리보기 값으로 그린다
   const tasks = useMemo(
     () =>
       d.tasks
@@ -195,7 +203,6 @@ function ScheduleView({ d, res }: { d: ScheduleData; res: Resource<ScheduleData>
     setAnchor(today)
   }
 
-  /** 기간 · 담당자를 화면에서 먼저 바꾸고 저장한다. 실패하면 다시 불러온다 */
   const commit = async (t: SchedTask, next: { start: number | null; due: number | null }, assigneeId?: number | null) => {
     const datesChanged = next.start !== t.start || next.due !== t.due
     const whoChanged = assigneeId !== undefined && assigneeId !== t.assigneeId
@@ -319,17 +326,17 @@ function ScheduleView({ d, res }: { d: ScheduleData; res: Resource<ScheduleData>
   )
 }
 
-// ───────────────────────── 끌기 ─────────────────────────
-
+/** 작업 막대를 끄는 방식(통째로 옮기기 · 시작 손잡이 · 끝 손잡이)이다. */
 type DragMode = 'move' | 'start' | 'end'
+/** useDrag 가 돌려주는 끌기 상태와 시작 함수, 작업별로 쓸 수 있는 손잡이를 묶는다. */
 type DragApi = {
   enabled: boolean
-  /** 이 작업에서 쓸 수 있는 손잡이 */
   modes: (t: SchedTask) => DragMode[]
   begin: (e: ReactPointerEvent, t: SchedTask, mode: DragMode, laneSwitch?: boolean) => void
   active: string | null
 }
 
+/** 작업 막대 끌기를 맡는 훅이다. 끄는 동안 미리보기를 갱신하고, 놓으면 바뀐 기간 · 담당 줄을 commit 에 넘긴다. */
 function useDrag(
   axis: Axis,
   d: ScheduleData,
@@ -344,7 +351,6 @@ function useDrag(
 
   const modes = (t: SchedTask): DragMode[] => {
     if (!d.canEdit || t.due === null || t.start === null) return []
-    // 시작일을 서버가 모르면 막대 = 기한 하루. 옮기기 = 기한 바꾸기, 시작 손잡이는 없다
     return d.supportsStart ? ['move', 'start', 'end'] : ['move']
   }
 
@@ -397,11 +403,9 @@ function useDrag(
   return { enabled: d.canEdit, modes, begin, active }
 }
 
-// ───────────────────────── 공통 조각 ─────────────────────────
-
 const STATUS_CLASS: Record<SchedStatus, string> = { TODO: s.stTodo, IN_PROGRESS: s.stDoing, REVIEW: s.stReview, DONE: s.stDone }
 
-/** 축 머리 (월 · 분기 + 주 · 월) 와 오늘 선 · 눈금선을 그리는 바탕 */
+/** 축 머리(월 · 분기와 주 · 월 눈금)와 오늘 선 · 눈금선을 그린 바탕 위에 행들을 그린다. */
 function Timeline({ axis, today, label, children }: { axis: Axis; today: number; label: string; children: ReactNode }) {
   const todayIn = today >= axis.start && today < axis.start + axis.days
   const todayPct = ((today + 0.5 - axis.start) / axis.days) * 100
@@ -443,9 +447,10 @@ function Timeline({ axis, today, label, children }: { axis: Axis; today: number;
   )
 }
 
+/** 이름의 첫 글자를 돌려준다. 이름이 없으면 '?' 이다. */
 const initial = (name: string | null) => (name ? name.slice(0, 1) : '?')
 
-/** 사람 동그라미: 구성원 목록에 사진이 있으면 사진, 없거나 깨지면 이름 첫 글자 */
+/** 사람 동그라미를 그린다. 구성원 사진이 있으면 사진, 없거나 깨지면 이름 첫 글자를 보인다. */
 function Face({ name, className }: { name: string | null; className: string }) {
   const src = usePhotoOf(name ?? undefined)
   const [broken, setBroken] = useState<string | null>(null)
@@ -456,7 +461,7 @@ function Face({ name, className }: { name: string | null; className: string }) {
   )
 }
 
-/** 작업 막대 (간트 · 담당자별 같이 씀) */
+/** 작업 막대를 축 위에 그리고 끌기 손잡이를 단다. 간트 · 담당자별 보기가 같이 쓴다. */
 function TaskBar({ t, axis, today, drag, preview, laneSwitch, label }: { t: SchedTask; axis: Axis; today: number; drag: DragApi; preview: Preview | null; laneSwitch?: boolean; label: 'dates' | 'key' }) {
   if (t.due === null || t.start === null) {
     return (
@@ -525,6 +530,7 @@ function TaskBar({ t, axis, today, drag, preview, laneSwitch, label }: { t: Sche
   )
 }
 
+/** 보기 종류에 맞는 범례(상태 색 · 마일스톤 · 일정 종류 등)를 그린다. */
 function Legend({ viewType, d }: { viewType: ViewType; d: ScheduleData }) {
   if (viewType === 'CALENDAR')
     return (
@@ -601,8 +607,7 @@ function Legend({ viewType, d }: { viewType: ViewType; d: ScheduleData }) {
   )
 }
 
-// ───────────────────────── 간트 ─────────────────────────
-
+/** 마일스톤별로 묶은 작업 간트를 그린다. 그룹은 접을 수 있고 마일스톤 없는 작업은 따로 묶는다. */
 function GanttView({ d, tasks, axis, today, drag, preview, hideDone, milestoneFilter }: { d: ScheduleData; tasks: SchedTask[]; axis: Axis; today: number; drag: DragApi; preview: Preview | null; hideDone: boolean; milestoneFilter: number | null }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const byStart = (a: SchedTask, b: SchedTask) => (a.start ?? Infinity) - (b.start ?? Infinity) || (a.due ?? Infinity) - (b.due ?? Infinity)
@@ -662,6 +667,7 @@ function GanttView({ d, tasks, axis, today, drag, preview, hideDone, milestoneFi
   )
 }
 
+/** 마일스톤 기간 막대와 완료 비율, 기한 마름모를 그린다. 기한이 없으면 '기한 없음'을 보인다. */
 function MilestoneBar({ m, axis }: { m: SchedMilestone; axis: Axis }) {
   if (m.due === null) return <span className={s.noDate}>기한 없음</span>
   const from = m.start ?? m.due
@@ -690,8 +696,7 @@ function MilestoneBar({ m, axis }: { m: SchedMilestone; axis: Axis }) {
   )
 }
 
-// ───────────────────────── 담당자별 ─────────────────────────
-
+/** 담당자마다 겹치지 않게 줄을 나눠 작업 막대를 그리고, 3개 이상 겹친 과부하 구간을 표시한다. */
 function MemberView({ d, tasks, axis, today, drag, preview, assigneeFilter }: { d: ScheduleData; tasks: SchedTask[]; axis: Axis; today: number; drag: DragApi; preview: Preview | null; assigneeFilter: number | null }) {
   const people: { id: number | null; name: string; sub: string }[] = [
     ...d.members.map((m) => ({ id: m.memberId, name: m.name, sub: [m.role === 'MANAGER' ? '프로젝트 관리자' : '참여자', m.note].filter(Boolean).join(' · ') })),
@@ -704,7 +709,6 @@ function MemberView({ d, tasks, axis, today, drag, preview, assigneeFilter }: { 
         const mine = tasks.filter((t) => t.assigneeId === p.id && t.due !== null && t.start !== null).sort((a, b) => (a.start as number) - (b.start as number))
         const undated = tasks.filter((t) => t.assigneeId === p.id && (t.due === null || t.start === null))
         if (p.id === null && !mine.length && !undated.length) return null
-        // 겹치지 않게 줄을 나눈다
         const laneEnds: number[] = []
         const laneOf = new Map<string, number>()
         for (const t of mine) {
@@ -754,7 +758,7 @@ function MemberView({ d, tasks, axis, today, drag, preview, assigneeFilter }: { 
   )
 }
 
-/** 작업 3개 이상이 겹친 날 구간들 [시작, 끝] */
+/** 끝나지 않은 작업 3개 이상이 겹친 날 구간들을 [시작, 끝] 로 돌려준다. */
 function overloadRanges(list: SchedTask[]): [number, number][] {
   if (list.length < 3) return []
   const lo = Math.min(...list.map((t) => t.start as number))
@@ -772,8 +776,7 @@ function overloadRanges(list: SchedTask[]): [number, number][] {
   return out
 }
 
-// ───────────────────────── 마일스톤 로드맵 ─────────────────────────
-
+/** 마일스톤 로드맵을 그린다. 마일스톤마다 기간과 작업 상태별 개수를 보이고 누르면 연다. */
 function MilestoneView({ d, axis, today, hideDone, onOpen }: { d: ScheduleData; axis: Axis; today: number; hideDone: boolean; onOpen: (id: number) => void }) {
   const list = d.milestones.filter((m) => !(hideDone && m.closed))
   if (!list.length)
@@ -789,7 +792,6 @@ function MilestoneView({ d, axis, today, hideDone, onOpen }: { d: ScheduleData; 
         const count = (st: SchedStatus) => own.filter((t) => t.status === st).length
         const loaded = own.length
         const total = Math.max(m.total, loaded)
-        // 불러온 작업(완료는 180일까지)으로 상태 비율을 그리고, 모자라는 완료 수는 서버 진행률로 채운다
         const done = Math.max(m.done, count('DONE'))
         const segs: [string, number][] = [
           [m.closed ? s.segDoneClosed : s.segDone, done],
@@ -840,12 +842,11 @@ function MilestoneView({ d, axis, today, hideDone, onOpen }: { d: ScheduleData; 
   )
 }
 
-// ───────────────────────── 저장한 보기 ─────────────────────────
-
 const VIEW_ICON: Record<ViewType, LucideIcon> = { GANTT: ChartGantt, MEMBER: Users, MILESTONE: FlaskConical, CALENDAR: CalendarDays }
 const VIEW_LABEL: Record<ViewType, string> = { GANTT: '간트', MEMBER: '담당자별', MILESTONE: '마일스톤', CALENDAR: '달력' }
 const SCALE_LABEL: Record<ViewScale, string> = { WEEK: '주', MONTH: '월', QUARTER: '분기' }
 
+/** 저장한 보기 메뉴다. 목록을 불러와 적용하고, 지금 보기를 새로 저장 · 덮어쓰기 · 지우기 한다(개인 · 프로젝트 공유). */
 function SavedViews({ projectKey, current, onApply }: { projectKey: string; current: { viewType: ViewType; scale: ViewScale; filters: ViewFilters }; onApply: (v: ScheduleView) => void }) {
   const [open, setOpen] = useState(false)
   const [views, setViews] = useState<ScheduleView[]>([])
@@ -910,7 +911,6 @@ function SavedViews({ projectKey, current, onApply }: { projectKey: string; curr
       setMsg(scheduleError(e, '지우지 못했어요.'))
     }
   }
-  /** 고른 보기를 지금 설정으로 덮어쓴다 */
   const overwrite = async (v: ScheduleView) => {
     try {
       const saved = await updateView(projectKey, v, { name: v.name, scope: v.scope, ...current })
@@ -992,12 +992,8 @@ function SavedViews({ projectKey, current, onApply }: { projectKey: string; curr
   )
 }
 
-// ───────────────────────── 달력 ─────────────────────────
-
 const CAL_WEEK = ['월', '화', '수', '목', '금', '토', '일']
-/** 한 칸에 바로 보이는 개수. 넘치면 '+N개 더' */
 const CAL_MAX = 3
-/** 일정 종류별 모양 (공통코드 CALENDAR_EVENT_TYPE) */
 const EVENT_LOOK: Record<string, { icon: LucideIcon; cls: 'calEventDeadline' | 'calEventLeave' | null }> = {
   MEETING: { icon: Users, cls: null },
   SEMINAR: { icon: Users, cls: null },
@@ -1005,17 +1001,22 @@ const EVENT_LOOK: Record<string, { icon: LucideIcon; cls: 'calEventDeadline' | '
   LEAVE: { icon: CalendarDays, cls: 'calEventLeave' },
 }
 
+/** 달력 칸 하나에 놓을 항목(키와 그릴 노드)이다. */
 type CalItem = { id: string; node: ReactNode }
 
+/** CalendarView 가 받는 일정 데이터 · 작업 · 기준 달 · 오늘 · 기한 옮기기 콜백을 묶는다. */
 type CalendarProps = {
   d: ScheduleData
   tasks: SchedTask[]
   anchor: number
   today: number
-  /** 작업을 다른 날로 끌어 놓았다 (기한 바꾸기) */
   onMoveTask: (t: SchedTask, due: number) => void
 }
 
+/**
+ * 한 달 달력에 작업 기한 · 마일스톤 기한 · 프로젝트 일정을 그린다.
+ * 작업을 다른 날로 끌어 놓으면 기한을 바꾸고, 날을 눌러 일정을 더한다.
+ */
 function CalendarView({ d, tasks, anchor, today, onMoveTask }: CalendarProps) {
   const [y, m] = ymd(anchor)
   const first = monthStart(y, m)
@@ -1024,7 +1025,6 @@ function CalendarView({ d, tasks, anchor, today, onMoveTask }: CalendarProps) {
   const weeks = Math.ceil((next - gridStart) / 7)
   const gridEnd = gridStart + weeks * 7 - 1
   const ev = useProjectEvents(d.projectId, gridStart, gridEnd)
-  // 일정을 더하거나 고치면 다시 불러온다
   useEventsChanged(ev.reload)
   const [expanded, setExpanded] = useState<number | null>(null)
   const [dropDay, setDropDay] = useState<number | null>(null)
@@ -1091,7 +1091,6 @@ function CalendarView({ d, tasks, anchor, today, onMoveTask }: CalendarProps) {
           ),
         }
       })
-    // 마일스톤 → 기한 지난 작업 → 프로젝트 일정 → 나머지 작업
     return [...ms, ...own.filter(isLate).map(taskItem), ...events, ...own.filter((t) => !isLate(t)).map(taskItem)]
   }
 

@@ -1,6 +1,3 @@
-// 헤더 종 · 알림 화면이 같은 "읽음" 상태를 보도록 아주 작은 공용 저장소
-// 실서버 모드: 알림 목록(NT-1)의 첫 페이지를 불러 두고, 안 읽은 수(NT-2)를 1분마다 확인해 바뀌면 첫 페이지를 다시 부른다.
-// 알림 화면은 목록 끝에 닿으면 loadMore 로 다음 페이지를 이어 붙인다 (정책 ERP-P32).
 import { useSyncExternalStore } from 'react'
 import { getDataMode } from './dataMode'
 import { ApiError } from '../api/client'
@@ -8,15 +5,14 @@ import { whenLive } from '../api/useResource'
 import { fetchNotificationPage, fetchUnreadCount, mockNotiItems, postNotificationsRead, type NotiItem } from '../api/communication'
 import { appendUnique } from '../api/useLoadMore'
 
+// @gaeul2854
+/** 알림 저장소 상태(목록 · 안 읽은 수 · 불러오는 중 · 오류 · 페이지 상태). */
 export type NotificationState = {
   items: NotiItem[]
-  /** 안 읽은 수 (실서버는 서버 숫자 — 불러온 목록 밖의 알림도 센다) */
   unreadCount: number
   loading: boolean
   error: string | null
-  /** 읽음 처리 실패 같은 짧은 안내 */
   actionError: string | null
-  /** 어디까지 받았는지 (무한 스크롤) */
   page: number
   hasNext: boolean
   loadingMore: boolean
@@ -24,11 +20,14 @@ export type NotificationState = {
 }
 
 const POLL_MS = 60_000
+/** 지금 실서버 모드인지 알려 준다. */
 const isLive = () => getDataMode() === 'live'
+/** 안 읽은 알림 수를 센다. */
 const countUnread = (items: NotiItem[]) => items.filter((n) => !n.read).length
 
 const NO_MORE = { page: 0, hasNext: false, loadingMore: false, moreError: null }
 
+/** 모드에 맞는 처음 상태를 만든다(목업은 목업 알림). */
 const initial = (live: boolean): NotificationState =>
   live
     ? { items: [], unreadCount: 0, loading: true, error: null, actionError: null, ...NO_MORE }
@@ -36,13 +35,16 @@ const initial = (live: boolean): NotificationState =>
 let stateLive = isLive()
 let state: NotificationState = initial(stateLive)
 const listeners = new Set<() => void>()
+/** 상태를 바꾸고 구독자에게 알린다. */
 const set = (patch: Partial<NotificationState>) => {
   state = { ...state, ...patch }
   listeners.forEach((l) => l())
 }
+/** 오류를 알림 화면 문구로 바꾼다. */
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : '알림을 불러오지 못했어요.')
 
 let loadSeq = 0
+/** 알림 첫 페이지와 안 읽은 수를 불러온다(실서버만). */
 async function load() {
   if (!isLive()) return
   const seq = ++loadSeq
@@ -50,7 +52,6 @@ async function load() {
   try {
     const [first, unreadCount] = await Promise.all([fetchNotificationPage(0), fetchUnreadCount()])
     if (seq !== loadSeq) return
-    // 이미 다음 페이지까지 내려가 있었으면 목록을 접지 않는다: 새 첫 페이지를 앞에 두고, 그 뒤에 받아 둔 것을 잇는다
     const fresh = new Set(first.items.map((n) => n.id))
     const keepOlder = state.page > 0
     set({
@@ -66,14 +67,13 @@ async function load() {
   }
 }
 
-/** 다음 페이지를 이어 붙인다 (알림 화면의 목록 끝) */
+/** 알림 다음 페이지를 이어 붙인다(알림 화면 목록 끝). */
 async function loadMore() {
   if (!isLive() || !state.hasNext || state.loadingMore) return
   const from = state.page
   set({ loadingMore: true, moreError: null })
   try {
     const next = await fetchNotificationPage(from + 1)
-    // 받는 사이에 목록이 바뀌었으면(모드 바꿈 등) 붙이지 않는다
     if (state.page !== from) return set({ loadingMore: false })
     set({ items: appendUnique(state.items, next.items, (n) => n.id), page: next.page, hasNext: next.hasNext, loadingMore: false })
   } catch (e) {
@@ -81,13 +81,12 @@ async function loadMore() {
   }
 }
 
+/** 안 읽은 수를 확인하고, 바뀌었으면 목록도 다시 부른다. 실패하면 다음 주기에 다시 부른다. */
 async function poll() {
   try {
     const count = await fetchUnreadCount()
-    // 숫자가 바뀌었으면 새 알림이 왔거나 다른 곳에서 읽었으므로 목록도 다시 부른다
     if (count !== state.unreadCount) await load()
   } catch {
-    /* 한 번 놓쳐도 다음 주기에 다시 부른다 */
   }
 }
 
@@ -95,6 +94,7 @@ let users = 0
 let timer: number | undefined
 
 export const notificationStore = {
+  /** 상태가 바뀔 때 부를 구독자를 등록하고 해지 함수를 돌려준다. */
   subscribe(l: () => void) {
     listeners.add(l)
     return () => {
@@ -102,16 +102,10 @@ export const notificationStore = {
     }
   },
   get: () => state,
-  /** 다시 불러오기 (오류 후 "다시 시도") */
   reload: () => void load(),
-  /** 목록 끝에 닿았을 때: 다음 페이지 */
   loadMore: () => void loadMore(),
-  /**
-   * 실서버 모드에서 불러오기 · 1분 주기 확인을 시작한다. 돌려준 함수로 멈춘다.
-   * 여러 곳에서 불러도 주기는 하나만 돈다.
-   */
+  /** 실서버 모드에서 불러오기와 1분 주기 확인을 시작하고 멈추는 함수를 돌려준다. 여러 곳에서 불러도 주기는 하나만 돈다. */
   start() {
-    // 시작 화면에서 목업 ↔ 실서버를 바꾸면 새로 고침 없이 들어오므로 여기서 맞춘다
     if (stateLive !== isLive()) {
       stateLive = isLive()
       set(initial(stateLive))
@@ -127,6 +121,7 @@ export const notificationStore = {
       if (users === 0) window.clearInterval(timer)
     }
   },
+  /** 알림 하나를 바로 읽음으로 바꾸고 서버에 알린다. 실패하면 안내하고 다시 불러온다. */
   markRead(id: number) {
     const target = state.items.find((n) => n.id === id)
     if (!target || target.read) return
@@ -138,6 +133,7 @@ export const notificationStore = {
         void load()
       })
   },
+  /** 모든 알림을 바로 읽음으로 바꾸고 서버에 알린다. 실패하면 이전 상태로 되돌린다. */
   markAllRead() {
     const before = state
     set({ items: state.items.map((n) => ({ ...n, read: true })), unreadCount: 0, actionError: null })
@@ -147,6 +143,7 @@ export const notificationStore = {
   },
 }
 
+/** 알림 저장소 상태를 구독해 돌려준다. 종 메뉴 · 알림 화면이 쓴다. */
 export function useNotifications() {
   return useSyncExternalStore(notificationStore.subscribe, notificationStore.get)
 }

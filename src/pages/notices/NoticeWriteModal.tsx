@@ -30,7 +30,10 @@ const QUESTION_MAX = 100
 const OPTION_MAX = 50
 const MEMBER_TYPES: MemberTypeCode[] = ['PROFESSOR', 'STUDENT', 'INTERN']
 
+// @jemin6372 @gaeul2854
+/** 공지에 붙일 첨부 파일 하나의 이름 · 크기 · 올림 상태를 담는다. */
 type Attachment = { key: string; name: string; size: number; publicId?: string; state: 'uploading' | 'done' | 'failed' }
+/** 공지 쓰기 창의 입력 값(제목 · 본문 · 필독 · 고정 · 대상 · 투표 설정 · 마감 시각)을 담는다. */
 type Form = {
   title: string
   body: string
@@ -42,21 +45,21 @@ type Form = {
   memberTypes: MemberTypeCode[]
   pollOn: boolean
   question: string
-  /** optionId 는 저장된 투표의 선택지를 이을 때만 */
   options: { optionId: number | null; label: string }[]
   multiple: boolean
   anonymous: boolean
   resultVisibility: 'AFTER_VOTE' | 'AFTER_CLOSE'
-  /** datetime-local 값 'YYYY-MM-DDTHH:mm' (KST) */
   closesAt: string
 }
 
+/** 숫자를 두 자리 글로 채운다. */
 const pad2 = (n: number) => String(n).padStart(2, '0')
-/** 지금(KST)에서 days 뒤 'YYYY-MM-DD' */
+/** 지금(KST)에서 days 뒤 날짜를 'YYYY-MM-DD' 로 돌려준다. */
 const kstDay = (days: number) => {
   const t = new Date(Date.now() + 9 * 3600000 + days * 86400000)
   return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(t.getUTCDate())}`
 }
+/** 새 공지를 쓸 때 빈 입력 값(고정 7일 뒤, 투표 3일 뒤 18시 마감)을 만든다. */
 const emptyForm = (): Form => ({
   title: '',
   body: '',
@@ -77,7 +80,7 @@ const emptyForm = (): Form => ({
   resultVisibility: 'AFTER_VOTE',
   closesAt: `${kstDay(3)}T18:00`,
 })
-/** 불러온 임시 저장 → 쓰기 칸 */
+/** 불러온 임시 저장 공지를 쓰기 창 입력 값으로 바꾼다. */
 const formFromDraft = (dr: NoticeDraft): Form => {
   const f = dr.form
   const base = emptyForm()
@@ -100,21 +103,26 @@ const formFromDraft = (dr: NoticeDraft): Form => {
     closesAt: dr.pollClosesLocal ?? base.closesAt,
   }
 }
+/** 바이트 수를 KB · MB 글로 바꾼다. */
 const formatBytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`)
-/** 'YYYY-MM-DDTHH:mm' (KST) → ISO */
+/** 'YYYY-MM-DDTHH:mm'(KST) 입력 값을 ISO 시각으로 바꾼다. */
 const localToIso = (v: string) => {
   const [day, hm] = v.split('T')
   const [h, m] = (hm ?? '00:00').split(':').map(Number)
   return kstInstant(day, h * 60 + m)
 }
-/** '2026-11-30' → '11/30(월)' */
+/** '2026-11-30' 을 '11/30(월)' 처럼 짧은 날짜로 바꾼다. */
 const shortDay = (day: string) => {
   const d = new Date(`${day}T00:00:00Z`)
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`
 }
+/** API 오류면 서버 메시지를, 아니면 대신할 문구를 돌려준다. */
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
-/** 헤더의 '공지 쓰기' 버튼. notice-write 역할이 없으면 그리지 않는다 (목업 모드는 역할을 몰라 보여 준다) */
+/**
+ * 헤더의 공지 쓰기 버튼과 쓰기 창을 그린다. notice-write 역할이 없으면 그리지 않는다(목업 모드는 역할을 몰라 보여 준다).
+ * 공지 목록 · 상세 화면이 쓴다.
+ */
 export function NoticeWriteButton({ onCreated }: { onCreated?: () => void }) {
   const me = useMe()
   const [open, setOpen] = useState(false)
@@ -131,15 +139,17 @@ export function NoticeWriteButton({ onCreated }: { onCreated?: () => void }) {
   )
 }
 
+/**
+ * 공지를 쓰는 창을 그린다. 첨부를 올리고, 임시 저장 · 이어 쓰기 · 버리기와 게시를 하며 게시하면 그 공지로 간다.
+ * 공지 쓰기 버튼과 NewMenu 가 연다.
+ */
 export function NoticeWriteModal({ onClose, onCreated }: { onClose: () => void; onCreated?: () => void }) {
   const navigate = useNavigate()
   const live = getDataMode() === 'live'
   const drafts = useNoticeDrafts()
   const projects = useProjectList({ category: 'ALL', mine: true, activeOnly: true, archived: false }, 100)
   const [d, setD] = useState<Form>(emptyForm)
-  /** 이어 쓰는 임시 저장 공지 id (없으면 새 글) */
   const [draftId, setDraftId] = useState<string | null>(null)
-  /** 저장된 공지에 투표가 이미 있는지 (PATCH 모양이 달라진다) */
   const [hadPoll, setHadPoll] = useState(false)
   const [pickDraft, setPickDraft] = useState('')
   const [files, setFiles] = useState<Attachment[]>([])
@@ -166,7 +176,6 @@ export function NoticeWriteModal({ onClose, onCreated }: { onClose: () => void; 
     }
   }
 
-  /** forPublish: 게시할 때만 보는 것 (고정 기한) */
   const validate = (forPublish: boolean): string | null => {
     if (!d.title.trim()) return '제목을 써 주세요.'
     if (d.title.length > TITLE_MAX) return `제목은 ${TITLE_MAX}자까지예요.`
@@ -218,7 +227,6 @@ export function NoticeWriteModal({ onClose, onCreated }: { onClose: () => void; 
     setBusy(true)
     try {
       const id = draftId ? await updateNotice(draftId, toForm(), hadPoll) : await createNotice(toForm(), true)
-      // 새로 만든 선택지에 id 가 생겼으니, 이어 쓸 때 선택지를 잇도록 다시 불러온다
       const fresh = await loadNoticeDraft(id)
       setD(formFromDraft(fresh))
       setDraftId(id)
@@ -330,7 +338,6 @@ export function NoticeWriteModal({ onClose, onCreated }: { onClose: () => void; 
         </>
       }
     >
-      {/* 모달 본문은 넘치면 스크롤된다. 안의 칸들이 줄어들어 겹치지 않게 한 덩어리로 둔다 */}
       <div className={s.form}>
         {otherDrafts.length > 0 && (
           <div className={s.drafts}>
@@ -505,6 +512,7 @@ export function NoticeWriteModal({ onClose, onCreated }: { onClose: () => void; 
   )
 }
 
+/** 스위치 · 제목 · 설명이 있는 공지 선택 항목(필독 · 고정 · 투표 넣기)을 그린다. */
 function Option({ on, onChange, title, desc, children }: { on: boolean; onChange: (v: boolean) => void; title: string; desc: string; children?: ReactNode }) {
   return (
     <div className={`${s.option} ${on ? s.optionOn : ''}`}>
@@ -518,6 +526,7 @@ function Option({ on, onChange, title, desc, children }: { on: boolean; onChange
   )
 }
 
+/** 눌림 상태를 체크 표시로 보여 주는 켜고 끄기 버튼을 그린다. */
 function Toggle({
   on,
   onClick,
@@ -539,6 +548,7 @@ function Toggle({
   )
 }
 
+/** 대상 고르기에서 하나만 고르는 라디오 모양 버튼을 그린다. */
 function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" role="radio" aria-checked={on} className={`${s.pill} ${on ? s.pillOn : ''}`} onClick={onClick}>

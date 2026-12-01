@@ -1,5 +1,3 @@
-// 회의록 목록 · 쓰기 · 나에게 온 할 일 (docs/api/32-minute-report.md MM-1 · MM-2 · MM-3 · MM-4 · MM-9 ~ MM-12)
-// 회의록 하나를 보는 화면(MM-3 · MM-6 · MM-8)은 content.ts 의 useMinute 를 그대로 쓴다.
 import { api } from './client'
 import { ago, type MemberRef, type PageResponse } from './types'
 import { useResource, whenLive } from './useResource'
@@ -12,25 +10,29 @@ export type { MinuteRow, MyMinuteAction }
 
 const KST_MS = 9 * 60 * 60 * 1000
 const WEEKDAY = '일월화수목금토'
+// @jemin6372 @gaeul2854
+/** 숫자를 두 자리로 채운다. */
 const pad = (n: number) => String(n).padStart(2, '0')
+/** ISO 시각을 KST 로 옮긴 Date 를 만든다(UTC getter 로 읽는다). */
 const kst = (iso: string) => new Date(new Date(iso).getTime() + KST_MS)
+/** KST Date 를 HH:mm 으로 바꾼다. */
 const hm = (d: Date) => `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
-/** 오늘(KST) 'YYYY-MM-DD' 에서 days 만큼 */
+/** 오늘(KST)에서 days 만큼 옮긴 'YYYY-MM-DD' 를 만든다. */
 const kstDay = (days = 0) => new Date(Date.now() + KST_MS + days * 86_400_000).toISOString().slice(0, 10)
-/** 'YYYY-MM-DD' + 'HH:MM' (KST) → ISO 시각 */
+/** KST 날짜 'YYYY-MM-DD' 와 시각 'HH:MM' 을 ISO 시각으로 바꾼다. */
 export const kstIso = (day: string, time: string) => new Date(`${day}T${time}:00+09:00`).toISOString()
-/** ISO 시각 → KST 'YYYY-MM-DD' · 'HH:MM' */
+/** ISO 시각을 KST 날짜 · 시각으로 나눈다. */
 export const kstParts = (iso: string) => {
   const d = kst(iso)
   return { day: d.toISOString().slice(0, 10), time: hm(d) }
 }
 
-/* ---------------- 서버 모양 ---------------- */
-
+/** 응답의 프로젝트 참조. */
 type ProjectRef = { projectKey: string; name: string }
+/** 응답의 작업 참조. */
 type TaskRefDto = { taskId?: number; taskKey: string; title: string; status: string }
 
-/** MinuteSummaryResponse (MM-1) */
+/** 회의록 목록 한 줄 응답(MM-1). */
 export type MinuteSummaryDto = {
   minuteId: number
   title: string
@@ -50,6 +52,7 @@ export type MinuteSummaryDto = {
   updatedAt: string
 }
 
+/** 회의록 할 일 응답. */
 type MinuteActionDto = {
   actionId: number
   content: string
@@ -61,7 +64,7 @@ type MinuteActionDto = {
   displayOrder: number
 }
 
-/** MinuteDetailResponse (MM-3) — 쓰기 화면이 쓰는 칸만 */
+/** 회의록 상세 응답(MM-3) 중 쓰기 화면이 쓰는 칸. */
 type MinuteDetailDto = {
   minuteId: number
   project: ProjectRef | null
@@ -84,7 +87,7 @@ type MinuteDetailDto = {
   permissions: { edit: boolean; delete: boolean; convertActions: boolean }
 }
 
-/** MyMinuteActionResponse (MM-11) */
+/** 내 회의록 할 일 응답(MM-11). */
 type MyMinuteActionDto = {
   actionId: number
   content: string
@@ -96,7 +99,7 @@ type MyMinuteActionDto = {
   task: TaskRefDto | null
 }
 
-/** MinuteEventPrefillResponse (MM-12) */
+/** 일정에서 회의록 가져오기 응답(MM-12). */
 type MinuteEventPrefillDto = {
   eventId: number
   title: string
@@ -110,18 +113,19 @@ type MinuteEventPrefillDto = {
   existingMinuteId: number | null
 }
 
-/** calendar OccurrenceResponse 의 쓰는 칸 (CE-1, 공용 일정 고르기) */
+/** 공용 일정 고르기에 쓰는 일정 응답 칸(CE-1). */
 type OccurrenceDto = { eventId: number; title?: string; busyOnly: boolean; allDay: boolean; startsAt: string; startsOn?: string }
 
-/* ---------------- 목록 (MM-1) ---------------- */
-
+/** 회의록 목록 기간: 3개월 · 6개월 · 전체. */
 export type MinutePeriod = 'm3' | 'm6' | 'all'
+/** 회의록 목록 거르기 값(검색어 · 기간 · 참석자). */
 export type MinuteFilter = { keyword: string; period: MinutePeriod; attendeeId: number | null }
+/** 회의록 목록 화면 데이터와 페이지 상태. */
 export type MinuteRowsData = { rows: MinuteRow[]; total: number } & Paged
 
-/** 회의록 목록 한 페이지 크기 (정책 ERP-P32 의 기본값) */
 const MINUTE_PAGE_SIZE = 20
 
+/** 거르기 값과 페이지로 회의록 목록 쿼리를 만든다. */
 const minuteListQuery = (projectKey: string, f: MinuteFilter, page: number) => {
   const days = PERIOD_DAYS[f.period]
   const kw = f.keyword.trim()
@@ -135,7 +139,7 @@ const minuteListQuery = (projectKey: string, f: MinuteFilter, page: number) => {
   }
 }
 
-/** 회의록 목록의 다음 페이지 (useLoadMore 에 넘긴다) */
+/** 회의록 목록 다음 페이지를 받아 붙이는 갱신 함수를 돌려준다(useLoadMore 용). */
 export const fetchMoreMinutes = (projectKey: string, f: MinuteFilter, d: MinuteRowsData) =>
   api<PageResponse<MinuteSummaryDto>>('/meeting-minutes', { query: minuteListQuery(projectKey, f, d.page + 1) }).then((p) =>
     mergeNext(d, (cur) => ({ ...cur, rows: appendUnique(cur.rows, p.content.map(toRow), (r) => r.minuteId), total: p.totalElements, ...pagedOf(p) })),
@@ -143,6 +147,7 @@ export const fetchMoreMinutes = (projectKey: string, f: MinuteFilter, d: MinuteR
 
 const PERIOD_DAYS: Record<MinutePeriod, number | null> = { m3: 92, m6: 183, all: null }
 
+/** 회의록 목록 응답 한 줄을 화면 줄로 바꾼다. */
 function toRow(m: MinuteSummaryDto): MinuteRow {
   const s = kst(m.startsAt)
   const e = kst(m.endsAt)
@@ -163,12 +168,11 @@ function toRow(m: MinuteSummaryDto): MinuteRow {
     author: m.author.name,
     edited: `수정 ${ago(m.updatedAt)}`,
     draft: m.draft,
-    // 게시한 지 하루 안이면 "새 글"
     isNew: !m.draft && published > 0 && Date.now() - published < 86_400_000,
   }
 }
 
-/** 이 프로젝트 회의록 목록 — 검색 · 기간 · 참석자. 첫 페이지만 받고, 목록 끝에 닿으면 fetchMoreMinutes 가 이어 붙인다 */
+/** 이 프로젝트 회의록 목록 첫 페이지를 검색 · 기간 · 참석자로 걸러 불러온다. */
 export function useMinuteRows(projectKey: string, f: MinuteFilter) {
   return useResource<MinuteRowsData>(
     ['minute-rows', projectKey, f],
@@ -184,8 +188,7 @@ export function useMinuteRows(projectKey: string, f: MinuteFilter) {
   )
 }
 
-/* ---------------- 나에게 온 할 일 (MM-11 · MM-9) ---------------- */
-
+/** 내 할 일 응답을 화면 줄로 바꾼다. */
 function toMyAction(a: MyMinuteActionDto): MyMinuteAction {
   const s = kst(a.minuteStartsAt)
   return {
@@ -201,10 +204,9 @@ function toMyAction(a: MyMinuteActionDto): MyMinuteAction {
   }
 }
 
+/** 내 회의록 할 일을 불러온다(MM-11). 배열 · PageResponse 두 응답 모양을 모두 읽는다. */
 export function useMyMinuteActions() {
   return useResource<MyMinuteAction[]>(['my-minute-actions'], () => myMinuteActions, async () => {
-    // MM-11 은 배열이었다가 PageResponse 로 바뀌었다 (백엔드 ERP-49). 두 모양을 모두 읽고,
-    // 옆 칸에 내 할 일을 다 보여 줘야 해서 페이지로 오면 끝까지 돌며 받는다
     const get = (page: number) =>
       api<MyMinuteActionDto[] | PageResponse<MyMinuteActionDto>>('/meeting-minutes/actions/mine', { query: { page, size: 100 } })
     const first = await get(0)
@@ -220,31 +222,29 @@ export function useMyMinuteActions() {
   })
 }
 
-/** MM-9 연구실 회의 할 일 체크 (프로젝트 회의 할 일은 작업으로 관리 — P214) */
+/** 연구실 회의 할 일을 체크한다(MM-9). 프로젝트 회의 할 일은 작업으로 관리한다(P214). */
 export const checkMinuteAction = (minuteId: number, actionId: number, done: boolean) =>
   whenLive(() => api(`/meeting-minutes/${minuteId}/actions/${actionId}`, { method: 'PATCH', body: { done } }))
 
-/* ---------------- 쓰기 (MM-2 · MM-4 · MM-10 · MM-12) ---------------- */
-
+/** 고를 수 있는 구성원(참석자 · 담당). */
 export type MemberOption = { id: number; name: string }
+/** 고를 수 있는 공용 일정. */
 export type EventOption = { eventId: number; label: string }
+/** 회의록 쓰기 화면의 할 일 한 줄(key 는 화면 안 키). */
 export type MinuteFormAction = {
-  /** 화면 안 키 */
   key: string
   actionId: number | null
   content: string
   assigneeId: number | null
-  /** 'YYYY-MM-DD' 또는 '' */
   dueOn: string
   done: boolean
   convertToTask: boolean
-  /** 이미 작업이 됐으면 그 작업 키 (토글을 잠근다) */
   taskKey: string | null
 }
+/** 회의록 쓰기 화면의 입력값. */
 export type MinuteForm = {
   minuteId: number | null
   version: number | null
-  /** 서버에 임시 저장으로 있는지 (게시 전) */
   savedDraft: boolean
   title: string
   day: string
@@ -258,10 +258,10 @@ export type MinuteForm = {
   discussion: string
   decisions: string
   actions: MinuteFormAction[]
-  /** 고치지 않는 값 (그대로 돌려보낸다) */
   templateCode: string | null
   attachmentFileIds: string[]
 }
+/** 회의록 쓰기 화면 데이터: 입력값 · 참여자 · 나 · 고를 수 있는 일정. */
 export type MinuteFormData = {
   form: MinuteForm
   members: MemberOption[]
@@ -271,6 +271,7 @@ export type MinuteFormData = {
 }
 
 let actionSeq = 0
+/** 화면 안 키를 붙인 빈 할 일 한 줄을 만든다. */
 export const newAction = (): MinuteFormAction => ({
   key: `new-${++actionSeq}`,
   actionId: null,
@@ -282,6 +283,7 @@ export const newAction = (): MinuteFormAction => ({
   taskKey: null,
 })
 
+/** 나를 참석자로 둔 새 회의록 입력값을 만든다. */
 const blankForm = (me: MemberOption): MinuteForm => ({
   minuteId: null,
   version: null,
@@ -302,6 +304,7 @@ const blankForm = (me: MemberOption): MinuteForm => ({
   attachmentFileIds: [],
 })
 
+/** 회의록 상세 응답을 쓰기 화면 입력값으로 바꾼다. */
 function fromDetail(d: MinuteDetailDto): MinuteForm {
   const s = kstParts(d.startsAt)
   const e = kstParts(d.endsAt)
@@ -343,6 +346,7 @@ const mockEvents: EventOption[] = [
   { eventId: 902, label: '11/27 기술 세미나 (캘린더)' },
 ]
 
+/** 목업 모드의 새 회의록 또는 고칠 회의록 입력값을 만든다. */
 function mockForm(minuteId: number | null): MinuteForm {
   const me = mockMembers[0]
   if (minuteId === null) return blankForm(me)
@@ -364,10 +368,7 @@ function mockForm(minuteId: number | null): MinuteForm {
   }
 }
 
-/**
- * 쓰기 화면 데이터: 참여자(참석자 · 담당 고르기), 나, 고를 수 있는 공용 일정(앞뒤 한 달), 고칠 회의록.
- * 연구실 회의가 아니라 프로젝트 회의록만 쓴다 (프로젝트 탭 안 화면).
- */
+/** 회의록 쓰기 화면 데이터(참여자 · 나 · 앞뒤 한 달 공용 일정 · 고칠 회의록)를 불러온다. 프로젝트 회의록만 쓴다. */
 export function useMinuteForm(projectKey: string, minuteId: number | null) {
   return useResource<MinuteFormData>(
     ['minute-form', projectKey, minuteId],
@@ -391,7 +392,6 @@ export function useMinuteForm(projectKey: string, minuteId: number | null) {
       }
       const me = { id: meRef.memberId, name: meRef.name }
       const form = detail ? fromDetail(detail) : blankForm(me)
-      // 고르던 일정이 목록 밖(한 달 넘음)이면 그것도 넣어 둔다
       if (detail?.calendarEvent && !seen.has(detail.calendarEvent.eventId)) {
         events.unshift({ eventId: detail.calendarEvent.eventId, label: `${detail.calendarEvent.title} (캘린더)` })
       }
@@ -406,13 +406,14 @@ export function useMinuteForm(projectKey: string, minuteId: number | null) {
   )
 }
 
-/** 참석자로 거를 프로젝트 참여자 (목록 화면) */
+/** 목록 화면에서 참석자로 거를 프로젝트 참여자를 불러온다. */
 export function useProjectMembers(projectKey: string) {
   return useResource<MemberOption[]>(['minute-members', projectKey], () => mockMembers, async () =>
     toMembers(await getProject(projectKey)).map((m) => ({ id: m.memberId, name: m.name })),
   )
 }
 
+/** 일정에서 가져온 회의록 기본값. */
 export type EventPrefill = {
   title: string
   day: string
@@ -424,7 +425,7 @@ export type EventPrefill = {
   existingMinuteId: number | null
 }
 
-/** MM-12 일정에서 가져오기. 목업은 고른 일정 이름으로 채운다 */
+/** 고른 공용 일정으로 회의록 기본값을 채운다(MM-12). 목업은 일정 이름으로 채운다. */
 export async function fetchEventPrefill(eventId: number, members: MemberOption[]): Promise<EventPrefill> {
   const live = await whenLive(() => api<MinuteEventPrefillDto>(`/meeting-minutes/from-event/${eventId}`))
   if (!live) {
@@ -454,7 +455,7 @@ export async function fetchEventPrefill(eventId: number, members: MemberOption[]
   }
 }
 
-/** 보내기 전에 화면에서 막는 것 (서버도 다시 본다) */
+/** 보내기 전에 화면에서 막을 문제를 찾아 안내 문구를 돌려준다(서버도 다시 본다). */
 export function formProblem(f: MinuteForm): string | null {
   if (!f.title.trim()) return '제목을 써 주세요.'
   if (f.title.trim().length > 100) return '제목은 100자까지예요.'
@@ -467,6 +468,7 @@ export function formProblem(f: MinuteForm): string | null {
   return null
 }
 
+/** 쓰기 화면 입력값을 회의록 저장 요청 본문으로 바꾼다. */
 function body(projectKey: string, f: MinuteForm) {
   return {
     projectKey,
@@ -495,13 +497,10 @@ function body(projectKey: string, f: MinuteForm) {
   }
 }
 
+/** 회의록 저장 결과(새 ID · 버전 · 임시 저장 여부 · 만든 작업). */
 export type SaveResult = { minuteId: number; version: number; draft: boolean; madeTasks: string[] }
 
-/**
- * 저장. mode=draft 면 임시 저장 (새 글은 draft=true 로 만들고, 이어 쓰면 그대로 저장),
- * mode=publish 면 게시 — 새 글은 바로 게시, 임시 저장이던 글은 저장한 뒤 MM-10 게시.
- * 목업이면 undefined.
- */
+/** 회의록을 저장한다. draft 면 임시 저장, publish 면 게시(임시 저장이던 글은 저장 뒤 MM-10 게시)하고, 목업이면 undefined 를 돌려준다. */
 export async function saveMinuteForm(projectKey: string, f: MinuteForm, mode: 'draft' | 'publish'): Promise<SaveResult | undefined> {
   return whenLive(async () => {
     const payload = body(projectKey, f)

@@ -6,16 +6,20 @@ import { whenLive } from '../../../api/useResource'
 import { errText, restoreProject, useDeletedProjects } from '../../../api/projectSettings'
 import s from './DeletedProjects.module.css'
 
+// @jemin6372
+/** ISO 날짜를 "2025.01.31" 처럼 점으로 나눈 날짜 글자로 바꾼다. */
 const ymd = (iso: string) => iso.slice(0, 10).replace(/-/g, '.')
 
-/** 지운 프로젝트 (P-5c) — project-manage 만. 지운 지 30일 안이면 되돌리기 (P-5d) */
+/**
+ * 지운 프로젝트 목록을 접었다 펴는 카드로 보여 주고, 지운 지 30일 안이면 되돌린 뒤 그 프로젝트로 옮긴다.
+ * 프로젝트 목록 화면이 project-manage 권한일 때만 켠다.
+ */
 export function DeletedProjects({ enabled }: { enabled: boolean }) {
   const deleted = useDeletedProjects(enabled)
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // 화면을 연 때 기준 (렌더마다 시계를 읽지 않는다)
   const [now] = useState(() => Date.now())
   const list = deleted.data ?? []
   if (!enabled || list.length === 0) return null

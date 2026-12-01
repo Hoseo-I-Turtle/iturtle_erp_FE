@@ -3,10 +3,14 @@ import type { ProvisionStatus } from '../../../api/projects'
 import { SYNC_TEXT, type SyncService } from './levels'
 import s from '../ProjectSettingsPage.module.css'
 
-/** 서비스마다 프로비저닝 상태 · 오류 문구. 'retrying' 은 다시 시도를 기다리는 중 */
+// @jemin6372
+/**
+ * 서비스 하나의 프로비저닝 상태와 오류 문구를 담는다. 'retrying' 은 다시 시도를 기다리는 중이다.
+ * 프로젝트 설정 화면과 서비스 권한 카드가 쓴다.
+ */
 export type SyncState = { status: ProvisionStatus | 'retrying'; error: string | null }
 
-/** 프로비저닝 결과 칩 */
+/** 서비스의 프로비저닝 결과(성공 · 실패 · 진행 중)를 색 칩으로 보여 준다. */
 export function SyncChip({ svc, state: x }: { svc: SyncService; state: SyncState }) {
   if (x.status === 'DONE')
     return (
@@ -27,7 +31,7 @@ export function SyncChip({ svc, state: x }: { svc: SyncService; state: SyncState
   )
 }
 
-/** 실패했을 때만: 사유 · 다시 시도 */
+/** 프로비저닝이 실패했을 때만 사유와 다시 시도 버튼을 보여 준다. */
 export function SyncFail({ state: x, fallback, onRetry }: { state: SyncState; fallback: string; onRetry: () => void }) {
   if (x.status !== 'FAILED' && x.status !== 'retrying') return null
   return (

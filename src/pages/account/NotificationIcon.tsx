@@ -13,6 +13,8 @@ const MAP = {
   LEDGER: { icon: Wallet, color: '#1e8a52' },
 } as const
 
+// @jemin6372 @gaeul2854
+/** 알림 종류에 맞는 아이콘과 색을 그린다. */
 export function NotificationIcon({ type, size = 18 }: { type: NotiType; size?: number }) {
   const { icon: Icon, color } = MAP[type]
   return <Icon size={size} color={color} />

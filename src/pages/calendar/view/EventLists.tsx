@@ -3,7 +3,11 @@ import type { CalEvent } from '../../../mocks/calendar'
 import { EventRow } from './EventRow'
 import s from '../CalendarPage.module.css'
 
-/** 일 보기: 고른 날의 일정 */
+// @jemin6372
+/**
+ * 일 보기에서 고른 날의 일정을 줄로 그린다.
+ * 캘린더 화면(CalendarPage)이 쓴다.
+ */
 export function DayList({ selected, selectedEvents }: { selected: Date; selectedEvents: CalEvent[] }) {
   return (
     <div className={s.listView}>
@@ -16,7 +20,10 @@ export function DayList({ selected, selectedEvents }: { selected: Date; selected
   )
 }
 
-/** 목록 보기: 이 달 일정을 날짜별로 */
+/**
+ * 목록 보기에서 이 달 일정을 날짜별로 묶어 그린다.
+ * 캘린더 화면(CalendarPage)이 쓴다.
+ */
 export function MonthList({ monthEvents }: { monthEvents: CalEvent[] }) {
   return (
     <div className={s.listView}>

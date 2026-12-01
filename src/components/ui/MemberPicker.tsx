@@ -1,25 +1,25 @@
-// 사람 고르기 (담당자 등): 버튼에 프로필 사진 · 이름, 누르면 사진 · 이름 · 역할이 있는 테마 드롭다운.
-// 맨 위에 "미지정", 8명 이상이면 찾기 칸. 키보드는 Dropdown 과 같다 (↑↓ Enter Esc · 글자로 찾기).
 import { ChevronDown, UserRound } from 'lucide-react'
 import { Avatar } from './index'
 import { Dropdown } from './Dropdown'
 import s from './MemberPicker.module.css'
 
-export type PickMember = { id: number; name: string; photoUrl?: string | null; /** 역할 · 팀 (흐린 글자) */ meta?: string }
+// @jbkim4040
+/** 고를 수 있는 구성원(사진 · 흐린 글자로 보일 역할이나 팀). */
+export type PickMember = { id: number; name: string; photoUrl?: string | null; meta?: string }
 
+/** 구성원 고르기 속성. */
 type Props = {
   value: number | null
   members: PickMember[]
   onChange: (id: number | null) => void
   label: string
-  /** 고른 사람이 없을 때 · 맨 위 항목 이름 */
   noneLabel?: string
-  /** 버튼 모양 (없으면 기본 테두리 칸) */
   triggerClassName?: string
   avatarSize?: number
   disabled?: boolean
 }
 
+/** "미지정" 선택지에 쓰는 빈 아바타를 그린다. */
 function NoOne({ size }: { size: number }) {
   return (
     <span className={s.none} style={{ width: size, height: size }} aria-hidden>
@@ -28,6 +28,7 @@ function NoOne({ size }: { size: number }) {
   )
 }
 
+/** 아바타와 이름으로 구성원 한 명(또는 미지정)을 고르는 드롭다운. 작업 담당 고르기 등에서 쓴다. */
 export function MemberPicker({ value, members, onChange, label, noneLabel = '미지정', triggerClassName, avatarSize = 22, disabled }: Props) {
   const options = [
     { value: null as number | null, label: noneLabel, leading: <NoOne size={24} /> },

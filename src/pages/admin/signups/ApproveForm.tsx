@@ -5,11 +5,12 @@ import { StateBadge } from '../StateBadge'
 import a from '../admin.module.css'
 import s from '../SignupsPage.module.css'
 
+// @jemin6372
+/** 승인 설정 폼이 받는 값이다. 프리셋 목록 · 입력값과 승인 · 거절 콜백을 담는다. */
 type Props = {
   presets: SignupsData['presets']
   loginId: string
   onLoginId: (v: string) => void
-  /** 로그인 ID 확인 상태 */
   checking: boolean
   taken: boolean
   valid: boolean
@@ -25,7 +26,10 @@ type Props = {
   onApprove: () => void
 }
 
-/** 승인 설정: 로그인 ID(중복 확인) · 입실일 · 권한 프리셋 · 거절 사유 · 승인/거절 */
+/**
+ * 가입 승인 설정(로그인 ID 중복 확인 · 입실일 · 권한 프리셋 · 거절 사유)을 입력받아 승인하거나 거절한다.
+ * 가입 신청 화면(SignupsPage)이 쓴다.
+ */
 export function ApproveForm({
   presets,
   loginId,

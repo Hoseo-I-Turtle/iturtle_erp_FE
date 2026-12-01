@@ -19,16 +19,20 @@ import s from './MinuteWritePage.module.css'
 import { tagsFor, useMemberTagMap } from '../../api/memberTags'
 import { MemberTags } from './common'
 
+// @jemin6372 @gaeul2854
+/** 회의록 쓰기 화면에서 지금 펼친 본문 칸(안건 · 논의 내용 · 결정 사항)을 가리킨다. */
 type Section = 'agenda' | 'discussion' | 'decisions'
 const SECTIONS: { value: Section; label: string }[] = [
   { value: 'agenda', label: '안건' },
   { value: 'discussion', label: '논의 내용' },
   { value: 'decisions', label: '결정 사항' },
 ]
-/** 임시 저장 글을 손대고 이만큼 쉬면 저절로 임시 저장한다 */
 const AUTOSAVE_MS = 8000
 
-/** 회의록 쓰기 · 고치기 (Penpot `Screen · 회의록 쓰기`). minutes/new · minutes/:minuteId/edit */
+/**
+ * 회의록 새로 쓰기(minutes/new) · 고치기(minutes/:minuteId/edit) 화면을 연다.
+ * 주소의 회의록을 불러와 쓰기 폼에 넘긴다.
+ */
 export function MinuteWritePage() {
   const { key = '', minuteId } = useParams()
   const id = minuteId ? Number(minuteId) : null
@@ -40,6 +44,7 @@ export function MinuteWritePage() {
   )
 }
 
+/** 회의록 폼을 그리고 임시 저장(손대고 쉬면 자동) · 게시, 일정 고르면 빈 칸 채우기, 액션 아이템의 작업 전환 표시를 맡는다. */
 function WriteForm({ projectKey, data }: { projectKey: string; data: MinuteFormData }) {
   const tagMap = useMemberTagMap(projectKey)
   const navigate = useNavigate()
@@ -66,7 +71,6 @@ function WriteForm({ projectKey, data }: { projectKey: string; data: MinuteFormD
   }
   const changeAction = (k: string, patch: Partial<MinuteFormAction>) => change({ actions: f.actions.map((a) => (a.key === k ? { ...a, ...patch } : a)) })
 
-  // "N초 전" 을 새로 그린다
   useEffect(() => {
     if (savedAt === null) return
     const t = setInterval(() => tick((n) => n + 1), 5000)
@@ -84,13 +88,11 @@ function WriteForm({ projectKey, data }: { projectKey: string; data: MinuteFormD
     try {
       const res = await saveMinuteForm(projectKey, f, mode)
       if (mode === 'publish') {
-        // 게시 · 저장이 끝나면 그 회의록 보기로 (목업은 목록으로)
         navigate(res ? `${list}/${res.minuteId}` : list)
         return
       }
       if (res) {
         setF((x) => ({ ...x, minuteId: res.minuteId, version: res.version, savedDraft: res.draft }))
-        // 새 글을 처음 임시 저장했으면 주소를 고치기 주소로 (새로고침해도 이어 쓴다)
         if (f.minuteId === null) navigate(`${list}/${res.minuteId}/edit`, { replace: true })
       }
       setSavedAt(Date.now())
@@ -103,7 +105,6 @@ function WriteForm({ projectKey, data }: { projectKey: string; data: MinuteFormD
     }
   }
 
-  // 임시 저장 글(또는 새 글)은 손대고 잠시 쉬면 저절로 임시 저장한다. 게시된 글은 저절로 저장하지 않는다
   const saveRef = useRef(save)
   useEffect(() => {
     saveRef.current = save
@@ -120,7 +121,6 @@ function WriteForm({ projectKey, data }: { projectKey: string; data: MinuteFormD
     if (eventId === null) return
     try {
       const p = await fetchEventPrefill(eventId, data.members)
-      // 비어 있는 칸만 채우고, 참석자는 일정 참석자로 바꾼다
       setF((x) => ({
         ...x,
         calendarEventId: eventId,
@@ -401,6 +401,7 @@ function WriteForm({ projectKey, data }: { projectKey: string; data: MinuteFormD
   )
 }
 
+/** 마지막 저장 시각이 지금부터 몇 초 · 몇 분 전인지 "N초 전" 글로 돌려준다. */
 function secondsAgo(t: number) {
   const sec = Math.max(1, Math.round((Date.now() - t) / 1000))
   return sec < 60 ? `${sec}초 전` : `${Math.round(sec / 60)}분 전`

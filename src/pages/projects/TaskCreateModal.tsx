@@ -11,18 +11,23 @@ const TITLE_MAX = 200
 const CHECKLIST_MAX = 50
 const PRIORITIES: TaskPriority[] = ['URGENT', 'HIGH', 'NORMAL', 'LOW']
 
-/** 서버 오류를 붙일 칸 */
+// @jemin6372 @jbkim4040 @gaeul2854
+/** 서버 오류 코드를 붙여 보여 줄 폼 칸(상태 · 체크리스트 · 기간 · 폼 전체)이다. */
 type ErrorSlot = 'status' | 'checklist' | 'period' | 'form'
 const SLOT_OF: Record<string, ErrorSlot> = {
-  P103: 'status', // 담당자 없이 진행 중
-  P105: 'status', // 진행 중으로 옮길 권한 없음
-  P121: 'checklist', // 체크리스트 50개 넘음
-  P128: 'period', // 기한이 시작일보다 앞
+  P103: 'status',
+  P105: 'status',
+  P121: 'checklist',
+  P128: 'period',
 }
 
+/** TaskCreateModal 이 받는 프로젝트 키 · 열 때 옵션 · 닫기 콜백을 묶는다. */
 type Props = { projectKey: string; open: TaskCreateOpen; onClose: () => void }
 
-/** 작업 만들기 창 (디자인: 06 Screens · 추가 › Screen · 작업 만들기) */
+/**
+ * 작업 만들기 창을 연다. 폼 선택지(유형 · 담당자 · 라벨 등)를 불러와 폼을 그린다.
+ * 프로젝트 레이아웃이 띄운다.
+ */
 export function TaskCreateModal({ projectKey, open, onClose }: Props) {
   const options = useTaskFormOptions(projectKey)
   return (
@@ -34,6 +39,7 @@ export function TaskCreateModal({ projectKey, open, onClose }: Props) {
   )
 }
 
+/** 새 작업 빈 초안을 만든다. 담당자는 내가 참여자면 나로, 처음 상태는 열 때 옵션을 따른다. */
 const emptyDraft = (o: TaskFormOptions, open: TaskCreateOpen): TaskDraft => ({
   projectKey: o.projectKey,
   title: '',
@@ -49,11 +55,14 @@ const emptyDraft = (o: TaskFormOptions, open: TaskCreateOpen): TaskDraft => ({
   initialStatus: open.initialStatus ?? 'TODO',
 })
 
+/**
+ * 작업 만들기 폼이다. 입력을 검사해 작업을 만들고, 이어 만들기면 폼을 비우고 아니면 새 작업으로 간다.
+ * 서버 오류는 해당 칸에 붙인다.
+ */
 function TaskForm({ o, open, onClose }: { o: TaskFormOptions; open: TaskCreateOpen; onClose: () => void }) {
   const navigate = useNavigate()
   const [d, setD] = useState<TaskDraft>(() => emptyDraft(o, open))
   const [again, setAgain] = useState(false)
-  // 맡은 일 태그로 담당 후보 좁히기 (ERP-14)
   const [tagFilter, setTagFilter] = useState<string | null>(null)
   const memberTags = [...new Set(o.members.flatMap((m) => m.tags))]
   const candidates = o.members.filter((m) => !tagFilter || m.tags.includes(tagFilter) || m.id === d.assigneeMemberId)
@@ -88,7 +97,6 @@ function TaskForm({ o, open, onClose }: { o: TaskFormOptions; open: TaskCreateOp
       const r = await createTask(d)
       notifyTasksChanged()
       if (again) {
-        // 같은 유형 · 마일스톤 · 담당자 · 라벨로 이어서 만든다
         setD((x) => ({ ...x, title: '', description: '', checklist: [] }))
         setNotice(`${r.taskKey} 를 만들었어요.`)
       } else {
@@ -313,6 +321,7 @@ function TaskForm({ o, open, onClose }: { o: TaskFormOptions; open: TaskCreateOp
   )
 }
 
+/** 라벨 · 아이콘 · 안내 글이 붙은 select 입력 칸을 그린다. */
 function SelectField({
   label,
   icon,

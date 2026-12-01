@@ -4,6 +4,8 @@ import type { AccessOverride, AccessState, CustomRole, ServiceAccessView } from 
 import { JENKINS, opts, VAULT } from './levels'
 import s from '../ProjectSettingsPage.module.css'
 
+// @jemin6372
+/** 구성원별 수준 카드가 받는 구성원 · 사용자 정의 역할 · 현재 권한 상태 · 바꾸기 동작이다. */
 type Props = {
   members: ServiceAccessView['members']
   customRoles: CustomRole[]
@@ -11,7 +13,10 @@ type Props = {
   onChange: (name: string, o: AccessOverride) => void
 }
 
-/** 구성원별 개별 수준 (기본값과 다르면 강조) */
+/**
+ * 서비스 권한을 구성원마다 따로 고르게 하고, 역할 기본값과 다르면 강조한다.
+ * 프로젝트 설정 화면의 서비스 권한 구역이 쓴다.
+ */
 export function MemberOverridesCard({ members, customRoles, state, onChange }: Props) {
   return (
     <Card>
@@ -27,7 +32,6 @@ export function MemberOverridesCard({ members, customRoles, state, onChange }: P
         </div>
         {members.map((m) => {
           const o: AccessOverride = state.members[m.name] ?? { vault: 'DEFAULT', jenkins: 'DEFAULT' }
-          // 프로젝트 역할이 있으면 그 역할의 수준이 기본값 (ERP-27)
           const custom0 = m.role === 'MEMBER' ? customRoles.find((r) => r.roleId === m.customRoleId) : undefined
           const def = custom0 ? { vault: custom0.vault, jenkins: custom0.jenkins } : state.roles[m.role]
           const custom = o.vault !== 'DEFAULT' || o.jenkins !== 'DEFAULT'

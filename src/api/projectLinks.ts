@@ -1,10 +1,11 @@
-// 프로젝트 설정 › 연동 서비스 (P-11 ~ P-14) · 참여자 빼기 미리 보기 (P-9a)
 import { api } from './client'
 import { useResource } from './useResource'
 import { getDataMode } from '../lib/dataMode'
 
 const enc = encodeURIComponent
 
+// @jemin6372
+/** 프로젝트 링크 서비스 종류. */
 export type LinkService = 'GITHUB' | 'JENKINS' | 'PENPOT' | 'VAULT' | 'OTHER'
 
 export const LINK_SERVICE_NAME: Record<LinkService, string> = {
@@ -14,10 +15,8 @@ export const LINK_SERVICE_NAME: Record<LinkService, string> = {
   VAULT: 'Vault',
   OTHER: '기타',
 }
-/** 화면에 보이는 서비스 순서 (프로젝트 홈 연동 서비스 카드와 같다) */
 export const LINK_SERVICE_ORDER: LinkService[] = ['GITHUB', 'JENKINS', 'PENPOT', 'VAULT', 'OTHER']
 
-/** 주소 칸 안내 — 서버가 주소에서 저장소 · 작업 · 파일 · 경로를 꺼낸다 */
 export const LINK_URL_HINT: Record<LinkService, string> = {
   GITHUB: 'https://github.com/조직/저장소',
   JENKINS: 'https://lab.iturtle.win/jenkins/job/조직/job/작업/',
@@ -26,6 +25,7 @@ export const LINK_URL_HINT: Record<LinkService, string> = {
   OTHER: 'https://…',
 }
 
+/** 설정 화면에서 관리하는 프로젝트 링크 한 건. */
 export type ManagedLink = {
   linkId: number
   service: LinkService
@@ -35,6 +35,7 @@ export type ManagedLink = {
   externalRef: string | null
   displayOrder: number
 }
+/** 링크 만들기 · 고치기 입력값. */
 export type LinkInput = { service: LinkService; url: string; displayName: string; description: string }
 
 let mockSeq = 100
@@ -46,7 +47,7 @@ const MOCK_LINKS: ManagedLink[] = [
   { linkId: 5, service: 'VAULT', url: 'https://vault.iturtle.win/ui/vault/secrets/secret/kv/list/projects/defme/', displayName: 'DEFME 비밀값', description: null, externalRef: 'secret/projects/defme/', displayOrder: 0 },
 ]
 
-/** 링크 목록 (P-11) */
+/** 프로젝트 링크 목록을 불러온다(P-11). */
 export function useProjectLinks(key: string) {
   return useResource<ManagedLink[]>(
     ['project-links', key],
@@ -55,7 +56,7 @@ export function useProjectLinks(key: string) {
   )
 }
 
-/** 서비스별로 모으고 각 묶음 안은 순서대로 */
+/** 링크를 서비스별로 모으고 각 묶음 안은 순서대로 늘어놓는다. */
 export function groupLinks(links: ManagedLink[]) {
   return LINK_SERVICE_ORDER.map((service) => ({
     service,
@@ -63,24 +64,26 @@ export function groupLinks(links: ManagedLink[]) {
   })).filter((g) => g.items.length > 0)
 }
 
+/** 프로젝트 링크를 만든다(P-12). */
 export const createLink = (key: string, l: LinkInput) =>
   api<ManagedLink>(`/projects/${enc(key)}/links`, {
     method: 'POST',
     body: { service: l.service, url: l.url.trim(), displayName: l.displayName.trim(), description: l.description.trim() || null },
   })
 
-/** 고치기 (P-13): 설명은 비우면 지운다 */
+/** 프로젝트 링크를 고친다(P-13). 설명은 비우면 지운다. */
 export const updateLink = (key: string, linkId: number, l: Omit<LinkInput, 'service'>) =>
   api<ManagedLink>(`/projects/${enc(key)}/links/${linkId}`, {
     method: 'PATCH',
     body: { url: l.url.trim(), displayName: l.displayName.trim(), description: l.description.trim() || null },
   })
 
+/** 프로젝트 링크를 지운다. */
 export const deleteLink = (key: string, linkId: number) => api(`/projects/${enc(key)}/links/${linkId}`, { method: 'DELETE' })
 
 /**
- * 같은 서비스 묶음 안에서 한 칸 위 · 아래로. 순서 값이 겹쳐 있으면(처음 만든 그대로 0, 0 …) 묶음을 0부터 다시 매긴다.
- * 바뀐 링크만 PATCH 한다.
+ * 같은 서비스 묶음 안에서 링크를 한 칸 위 · 아래로 옮길 순서 변경 목록을 만든다.
+ * 순서 값이 겹쳐 있으면 묶음을 0부터 다시 매기고, 바뀐 링크만 돌려준다.
  */
 export function reorderPlan(group: ManagedLink[], linkId: number, dir: -1 | 1): { linkId: number; displayOrder: number }[] {
   const i = group.findIndex((l) => l.linkId === linkId)
@@ -91,9 +94,11 @@ export function reorderPlan(group: ManagedLink[], linkId: number, dir: -1 | 1): 
   return ordered.map((l, idx) => ({ linkId: l.linkId, displayOrder: idx })).filter((p) => group.find((l) => l.linkId === p.linkId)?.displayOrder !== p.displayOrder)
 }
 
+/** 링크 순서 값을 PATCH 한다. */
 export const patchLinkOrder = (key: string, linkId: number, displayOrder: number) =>
   api(`/projects/${enc(key)}/links/${linkId}`, { method: 'PATCH', body: { displayOrder } })
 
+/** 목업 모드에서 새 링크를 만든다. */
 export const mockCreateLink = (l: LinkInput): ManagedLink => ({
   linkId: ++mockSeq,
   service: l.service,
@@ -104,11 +109,12 @@ export const mockCreateLink = (l: LinkInput): ManagedLink => ({
   displayOrder: 99,
 })
 
-// ───────────────────────── 참여자 빼기 미리 보기 (P-9a) ─────────────────────────
-
+/** 참여자를 뺄 때 넘길 끝나지 않은 작업. */
 export type RemovalTask = { taskKey: string; title: string; status: string }
+/** 참여자 빼기 미리 보기: 넘길 작업과 넘겨받을 수 있는 사람. */
 export type RemovalPreview = { openTasks: RemovalTask[]; candidates: { memberId: number; name: string }[] }
 
+/** 담당 작업 넘기기 미리 보기 응답. */
 type HandoverDto = {
   projects: {
     project: { projectKey: string }
@@ -117,7 +123,7 @@ type HandoverDto = {
   }[]
 }
 
-/** 빼려는 사람이 이 프로젝트에서 맡은 끝나지 않은 작업과, 넘겨받을 수 있는 사람 (재실 참여자) */
+/** 빼려는 사람이 이 프로젝트에서 맡은 끝나지 않은 작업과 넘겨받을 수 있는 재실 참여자를 불러온다. */
 export async function fetchRemovalPreview(key: string, memberId: number, mockActive: { memberId: number; name: string }[]): Promise<RemovalPreview> {
   if (getDataMode() !== 'live') {
     return {
@@ -133,7 +139,7 @@ export async function fetchRemovalPreview(key: string, memberId: number, mockAct
   return { openTasks: p?.openTasks ?? [], candidates: (p?.candidates ?? []).filter((c) => c.memberId !== memberId) }
 }
 
-/** 빼기 (P-8): 끝나지 않은 담당 작업을 모두 넘긴다 — 넘겨받을 사람이 없으면 담당 없음 */
+/** 끝나지 않은 담당 작업을 모두 넘기고 참여자를 뺀다(P-8). 넘겨받을 사람이 없으면 담당 없음이 된다. */
 export const removeMemberWithHandover = (key: string, memberId: number, tasks: RemovalTask[], handoverTo: number | null) =>
   api(`/projects/${enc(key)}/members/${memberId}/remove`, {
     method: 'POST',

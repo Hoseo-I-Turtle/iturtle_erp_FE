@@ -15,21 +15,22 @@ import { useAtMention } from '../markdown/useAtMention'
 import s from './CommentThread.module.css'
 
 const MAX = 2000
+// @jemin6372 @gaeul2854
+/** 서버 오류를 사용자 문구로 바꾼다. */
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
+/** 댓글 영역 속성(대상 · 내 이름 · 목업 댓글 · 관리 버튼 보이기). */
 type Props = {
   targetType: CommentTargetType
   targetId: number
   meName: string
-  /** 목업 모드에서 보일 목록 */
   mock: () => CommentItem[]
-  /** 답글 · 고치기 · 지우기를 보여 줄지 (false 면 목록과 쓰기만) */
   manage?: boolean
 }
 
 /**
- * 댓글 목록 · 쓰기 (+ 답글 · 고치기 · 지우기). 새 댓글은 먼저 붙이고 서버 응답으로 바꾼다.
- * 고치기 · 지우기 버튼은 서버가 준 권한(permissions)대로만 보인다.
+ * 댓글 목록과 쓰기(답글 · 고치기 · 지우기 포함)를 보여 준다. 자료 상세 · 공지 · 정책 화면이 쓴다.
+ * 새 댓글은 먼저 붙이고 서버 응답으로 바꾸며, 고치기 · 지우기 버튼은 서버가 준 권한대로만 보인다.
  */
 export function CommentThread({ targetType, targetId, meName, mock, manage = true }: Props) {
   const comments = useComments(targetType, targetId, mock)
@@ -68,7 +69,6 @@ export function CommentThread({ targetType, targetId, meName, mock, manage = tru
     setError('')
     try {
       if (c.commentId != null) await whenLive(() => removeComment(c.commentId!))
-      // 답글이 남아 있으면 서버는 "삭제된 댓글입니다"로 남긴다 — 다시 불러와 맞춘다
       comments.reload()
       setConfirmDelete(null)
     } catch (e) {
@@ -80,7 +80,6 @@ export function CommentThread({ targetType, targetId, meName, mock, manage = tru
     <section className={s.thread} aria-label="댓글">
       <div className={s.head}>
         <MessageCircle size={18} />
-        {/* 앞쪽을 아직 안 받았으면 전체 개수를 모른다 → 숫자를 보여 주지 않는다 */}
         <span>댓글 {comments.earlier.hasPrev ? '' : (comments.data?.filter((c) => !c.deleted).length ?? '')}</span>
       </div>
       <Loadable resource={comments} label="댓글">
@@ -89,7 +88,6 @@ export function CommentThread({ targetType, targetId, meName, mock, manage = tru
             <Empty>아직 댓글이 없어요.</Empty>
           ) : (
             <ul className={s.list}>
-              {/* 최신 댓글을 먼저 받는다. 더 오래된 댓글은 한 페이지씩 위에 붙인다 */}
               {comments.earlier.hasPrev && (
                 <li className={s.earlier}>
                   <button type="button" onClick={comments.earlier.loadPrev} disabled={comments.earlier.loading}>
@@ -178,7 +176,7 @@ export function CommentThread({ targetType, targetId, meName, mock, manage = tru
   )
 }
 
-/** 답글은 그 댓글의 답글들 맨 뒤에, 새 댓글은 맨 뒤에 */
+/** 답글은 그 댓글의 답글들 맨 뒤에, 새 댓글은 목록 맨 뒤에 넣은 새 목록을 돌려준다. */
 function insertAfterThread(list: CommentItem[], item: CommentItem) {
   if (item.parentId == null) return [...list, item]
   const at = list.findIndex((c) => c.commentId === item.parentId)
@@ -188,6 +186,7 @@ function insertAfterThread(list: CommentItem[], item: CommentItem) {
   return [...list.slice(0, end), item, ...list.slice(end)]
 }
 
+/** 댓글 · 답글 쓰기 칸. @ 를 치면 사람 언급을 고를 수 있다. */
 function Composer({
   initial = '',
   placeholder,
@@ -204,7 +203,6 @@ function Composer({
   const [text, setText] = useState(initial)
   const [sending, setSending] = useState(false)
   const [tooLong, setTooLong] = useState(false)
-  // @ 를 치면 사람 고르기 (ERP-34)
   const { ref: mentionRef, detect: detectMention, onKeyDown: mentionKeyDown, popup: mentionPopup, close: closeMention } = useAtMention<HTMLTextAreaElement>(text, setText)
 
   const submit = async (e: FormEvent) => {

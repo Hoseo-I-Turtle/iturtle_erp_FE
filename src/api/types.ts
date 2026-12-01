@@ -1,6 +1,5 @@
-// 명세 공통 타입 (docs/api/README.md 1.3 · 1.4)
-
-/** common-code PageResponse. page 는 0 부터 */
+// @jemin6372 @gaeul2854
+/** 공통 페이지 응답(PageResponse). page 는 0 부터 센다. */
 export type PageResponse<T> = {
   content: T[]
   page: number
@@ -10,11 +9,12 @@ export type PageResponse<T> = {
   hasNext: boolean
 }
 
-/** 백엔드 MemberType · MemberStatus (member 모듈 enums) */
+/** 구성원 종류(백엔드 MemberType). */
 export type MemberTypeCode = 'PROFESSOR' | 'STUDENT' | 'INTERN'
+/** 구성원 상태(백엔드 MemberStatus). */
 export type MemberStatusCode = 'ACTIVE' | 'ON_LEAVE' | 'GRADUATED' | 'LEFT'
 
-/** MemberRefResponse */
+/** 구성원 참조 응답(MemberRefResponse). */
 export type MemberRef = {
   memberId: number
   name: string
@@ -23,15 +23,12 @@ export type MemberRef = {
   photoUrl: string | null
 }
 
+/** 작업 참조 응답. */
 export type TaskRef = { taskKey: string; title: string; status: string }
 
-/** 목록 API 의 최대 size (NFR-PER-03) */
 export const MAX_PAGE_SIZE = 100
 
-/**
- * 페이지를 끝까지 이어 받는다 (화면이 전체를 한 번에 그릴 때). 너무 많아지지 않게 maxPages 에서 멈춘다.
- * @param fetchPage page 번호(0부터)를 받아 그 페이지를 돌려주는 함수
- */
+/** 페이지를 끝까지 이어 받아 항목을 모은다(화면이 전체를 한 번에 그릴 때). maxPages 에서 멈춘다. */
 export async function fetchAllPages<T>(fetchPage: (page: number) => Promise<PageResponse<T>>, maxPages = 10): Promise<T[]> {
   const all: T[] = []
   for (let page = 0; page < maxPages; page++) {
@@ -42,10 +39,7 @@ export async function fetchAllPages<T>(fetchPage: (page: number) => Promise<Page
   return all
 }
 
-/**
- * 응답이 { 덧붙인 값, page: PageResponse } 처럼 감싸여 올 때 페이지를 끝까지 이어 받는다 (화면이 전체를 한 번에 다뤄야 할 때 — 정책 ERP-P32 의 예외).
- * @returns first: 첫 응답(개수 같은 덧붙인 값을 읽는다), content: 모든 페이지의 항목
- */
+/** { 덧붙인 값, page } 로 감싸 오는 응답의 페이지를 끝까지 이어 받아 첫 응답과 모든 항목을 돌려준다(ERP-P32 의 예외). */
 export async function fetchEveryPage<R, T>(
   fetchPage: (page: number) => Promise<R>,
   pageOf: (response: R) => PageResponse<T>,
@@ -61,10 +55,10 @@ export async function fetchEveryPage<R, T>(
   return { first, content }
 }
 
-/** '2026-11-17' / ISO 시각 → '2026.11.17' */
+/** 날짜나 ISO 시각을 '2026.11.17' 로 바꾼다. */
 export const dotDate = (d: string | null | undefined) => (d ? d.slice(0, 10).replace(/-/g, '.') : '')
 
-/** ISO 시각 → '방금' · 'N분 전' · 'N시간 전' · '어제' · 'M/D' */
+/** ISO 시각을 '방금' · 'N분 전' · 'N시간 전' · '어제' · 'M/D' 로 바꾼다. */
 export function ago(iso: string | null | undefined, now = Date.now()) {
   if (!iso) return ''
   const t = new Date(iso).getTime()

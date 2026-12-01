@@ -21,6 +21,8 @@ import { EntryDetailModal, EntryFormModal, ReimburseChip } from './EntryModals'
 import { BookFormModal, HandoverModal } from './BookModals'
 import s from './LedgerPage.module.css'
 
+// @jemin6372
+/** 회계 화면에서 지금 열린 창(장부 만들기 · 고치기 · 넘기기 · 거래 적기 · 고치기 · 상세)을 나타낸다. */
 type Dialog =
   | { type: 'book-new' }
   | { type: 'book-edit' }
@@ -31,15 +33,14 @@ type Dialog =
   | null
 
 /**
- * 회계 장부 (ERP-44). 연구실 돈은 구성원 개인 계좌로 관리한다 — 장부 하나가 계좌 하나, 계좌 주인만 둔다.
- * 누구나 적고 모두 보며, 고치고 지운 기록도 남는다. 구성원이 먼저 낸 지출은 돌려받을 돈으로 두었다가 계좌 주인이 돌려줌으로 표시한다.
+ * 회계 장부 화면을 그린다. 장부 하나가 구성원 계좌 하나이고 누구나 적고 모두 보며 고친 기록이 남는다.
+ * 한 번 불러온 뒤에는 다시 불러오는 동안에도 고른 장부 · 조건 · 열린 창을 그대로 둔다. App 라우터가 쓴다.
  */
 export function LedgerPage() {
   const overview = useLedgerOverview()
   return (
     <>
       <PageHeader title="회계" subtitle="연구실 돈 — 모두 보고 누구나 적어요" action={null} />
-      {/* 한 번 불러온 뒤에는 다시 불러오는 동안에도 화면(고른 장부 · 조건 · 열린 창)을 그대로 둔다 */}
       {overview.data === undefined ? (
         <Loadable resource={overview} label="장부">
           {() => null}
@@ -54,6 +55,7 @@ export function LedgerPage() {
   )
 }
 
+/** 장부 탭과 장부 만들기를 보여 주고, 고른 장부를 BookView 로 그린다. 장부가 없으면 만들기 안내만 둔다. */
 function LedgerView({ overview, reloadOverview }: { overview: LedgerOverview; reloadOverview: () => void }) {
   const books = overview.books
   const firstOpen = books.find((b) => !b.archived) ?? books[0]
@@ -112,15 +114,16 @@ function LedgerView({ overview, reloadOverview }: { overview: LedgerOverview; re
   )
 }
 
+/** BookView 가 받는 값(장부 번호 · 거래 목록 전에 쓸 요약 장부 · 열린 창 상태)을 정한다. */
 type BookViewProps = {
   bookId: number
-  /** 목록(LG-1)의 장부 — 거래 목록(LG-5)이 오기 전에 요약을 그린다 */
   fallback: LedgerBook
   dialog: Dialog
   setDialog: (d: Dialog) => void
   reloadOverview: () => void
 }
 
+/** 장부 하나의 요약 · 거래 조건 필터 · 거래 표 · 이관 기록을 그리고 장부 · 거래 창들을 연다. */
 function BookView({ bookId, fallback, dialog, setDialog, reloadOverview }: BookViewProps) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -235,7 +238,6 @@ function BookView({ bookId, fallback, dialog, setDialog, reloadOverview }: BookV
           editing={dialog.type === 'entry-edit' ? dialog.entry : undefined}
           onClose={close}
           onSaved={(saved) => {
-            // 고쳤으면 고친 거래를 다시 열어 보여 준다
             setDialog(dialog.type === 'entry-edit' ? { type: 'entry', entryId: saved.entry.entryId } : null)
             refresh()
           }}
@@ -254,8 +256,7 @@ function BookView({ bookId, fallback, dialog, setDialog, reloadOverview }: BookV
   )
 }
 
-// ─────────────── 요약 · 계좌 ───────────────
-
+/** 장부 잔액 · 계좌 주인 · 계좌번호를 보여 주고, 계좌번호를 클립보드에 복사한다. */
 function BookSummary({ book, onEdit, onHandover }: { book: LedgerBook; onEdit: () => void; onHandover: () => void }) {
   const [copied, setCopied] = useState(false)
   const copy = () => {
@@ -329,8 +330,7 @@ function BookSummary({ book, onEdit, onHandover }: { book: LedgerBook; onEdit: (
   )
 }
 
-// ─────────────── 거래 표 ───────────────
-
+/** 걸러진 거래의 수입 · 지출 합계와 거래 표를 그리고, 줄을 누르면 그 거래를 연다. */
 function EntryTable({ d, filtered, onOpen }: { d: LedgerEntryList; filtered: boolean; onOpen: (entryId: number) => void }) {
   return (
     <>
@@ -411,8 +411,7 @@ function EntryTable({ d, filtered, onOpen }: { d: LedgerEntryList; filtered: boo
   )
 }
 
-// ─────────────── 이관 기록 ───────────────
-
+/** 계좌 주인을 넘긴 날짜 · 보낸 사람 · 받은 사람 기록을 목록으로 보여 준다. */
 function HandoverList({ handovers }: { handovers: LedgerHandover[] }) {
   return (
     <Card>

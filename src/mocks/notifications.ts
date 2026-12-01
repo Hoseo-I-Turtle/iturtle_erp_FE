@@ -1,7 +1,10 @@
-// 알림 목업 — docs/api/20-communication.md 알림 부분
+// @jemin6372 @gaeul2854
+/** 알림 종류. */
 export type NotiType = 'MENTION' | 'TASK' | 'NOTICE' | 'CALENDAR' | 'ACCESS' | 'REPORT' | 'VOTE' | 'ASSIGN' | 'LEDGER'
+/** 알림 화면 거르기 탭. */
 export type NotiFilter = 'ALL' | 'UNREAD' | 'MENTION' | 'TASK' | 'NOTICE_CAL' | 'ACCESS'
 
+/** 알림 한 건. */
 export type Notification = {
   id: number
   type: NotiType

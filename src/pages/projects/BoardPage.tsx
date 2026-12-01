@@ -21,6 +21,11 @@ const PRIORITY_TONE: Record<TaskPriority, string> = {
   URGENT: s.pUrgent,
 }
 
+// @jemin6372 @gaeul2854
+/**
+ * 프로젝트 칸반 보드 탭을 그린다. 주소의 프로젝트 보드를 불러오고 작업이 바뀌면 다시 부른다.
+ * App 라우터가 쓴다.
+ */
 export function BoardPage() {
   const { key } = useParams()
   const board = useBoard(key)
@@ -32,10 +37,10 @@ export function BoardPage() {
   )
 }
 
-/** 서버 거절 메시지 (P102 · P103 · P104 · P105 · P107 · P101 …) 를 열 오류 칸에 그대로 보여 준다 */
+/** 서버 거절 메시지(P101 · P102 · P107 등)는 그대로, 그 밖의 오류는 다시 해 달라는 문구로 바꿔 열 오류 칸에 보여 줄 글을 만든다. */
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : '저장하지 못했어요. 잠시 뒤 다시 해 주세요.')
 
-/** dragged 를 before 카드 바로 앞으로 옮긴 새 목록 (before 가 없으면 그 자리에서 상태만 바꾼다) */
+/** 끌어 온 카드를 before 카드 바로 앞에 놓은 새 목록을 돌려준다. before 가 없으면 제자리에서 상태만 바꾼다. */
 function placeBefore(list: BoardTask[], dragged: BoardTask, beforeKey: string | null) {
   if (!beforeKey) return list.map((x) => (x.taskKey === dragged.taskKey ? dragged : x))
   const rest = list.filter((x) => x.taskKey !== dragged.taskKey)
@@ -43,6 +48,10 @@ function placeBefore(list: BoardTask[], dragged: BoardTask, beforeKey: string | 
   return i < 0 ? [...rest, dragged] : [...rest.slice(0, i), dragged, ...rest.slice(i)]
 }
 
+/**
+ * 담당자 · 라벨 · 마일스톤 · 우선순위 · 유형 거르기와 상태별 칸을 그리고 카드 끌어 놓기로 상태 · 순서를 바꾼다.
+ * 허용 안 되는 이동은 먼저 막고, 반려 · 다시 열기는 사유를 물어 함께 보낸다.
+ */
 function BoardView({ d, board }: { d: BoardData; board: Resource<BoardData> }) {
   const { tasks, me } = d
   const [people, setPeople] = useState<string[]>([])
@@ -70,19 +79,13 @@ function BoardView({ d, board }: { d: BoardData; board: Resource<BoardData> }) {
       (!mineOnly || x.assignee === me),
   )
 
-  /**
-   * 카드 옮기기. beforeKey 가 있으면 그 카드 바로 위에 놓는다 (카드 위에 놓았을 때).
-   * 다른 열이면 T-7 상태 옮기기, 같은 열이면 T-4 순서 바꾸기 (boardPosition).
-   */
   const move = (taskKey: string, to: TaskStatus, beforeKey: string | null = null) => {
     const task = tasks.find((x) => x.taskKey === taskKey)
     if (!task || taskKey === beforeKey) return
     const sameCol = task.status === to
     if (sameCol && !beforeKey) return
-    // 반려 · 다시 열기처럼 사유가 필요한 이동은 사유를 물어 함께 보낸다 (없으면 서버가 P107 · P106 으로 거절)
     let reason: string | undefined
     if (!sameCol) {
-      // 화면에서 먼저 막는 규칙 (서버 TaskService.TRANSITIONS 와 같은 표. 서버도 다시 검사한다)
       const rule = transitionRule(task.status, to)
       if (!rule) {
         setError({ col: to, msg: `${STATUS_NAME[task.status]}에서 ${STATUS_NAME[to]}로는 옮길 수 없어요` })
@@ -108,7 +111,6 @@ function BoardView({ d, board }: { d: BoardData; board: Resource<BoardData> }) {
     }
     setError(null)
 
-    // 놓을 자리: 새 열에서 before 카드의 바로 위 카드 (거르기 전 전체 목록 기준)
     const colList = tasks.filter((x) => x.status === to && x.taskKey !== taskKey)
     const bi = beforeKey ? colList.findIndex((x) => x.taskKey === beforeKey) : -1
     const position: BoardPosition | undefined = beforeKey
@@ -124,7 +126,6 @@ function BoardView({ d, board }: { d: BoardData; board: Resource<BoardData> }) {
         return
       }
       const r = await transitionTask(taskKey, { toStatus: to, version: task.version ?? 0, reason, boardPosition: position })
-      // 자리를 주지 않았으면 서버는 새 열의 맨 위에 놓는다 → 화면도 맞춘다 (새 version 도 받는다)
       setTasks((list) => {
         if (position) return list.map((x) => (x.taskKey === taskKey ? r.task : x))
         const without = list.filter((x) => x.taskKey !== taskKey)
@@ -134,7 +135,6 @@ function BoardView({ d, board }: { d: BoardData; board: Resource<BoardData> }) {
     }).catch((e: unknown) => {
       setTasks(() => prev)
       setError({ col: to, msg: errMsg(e) })
-      // 보드가 낡았으면 (P101 버전 · P117 자리) 새로 불러온다
       if (e instanceof ApiError && (e.code === 'P101' || e.code === 'P117')) board.reload()
     })
   }
@@ -246,12 +246,11 @@ function BoardView({ d, board }: { d: BoardData; board: Resource<BoardData> }) {
   )
 }
 
-/** 한 칸에 한 번에 보여 줄 카드 수. 넘으면 칸 안에서 스크롤한다 */
 const VISIBLE_CARDS = 10
 
 /**
- * 칸의 카드 자리: 카드가 10개를 넘으면 10번째 카드 아래까지만 보이고 칸 안에서 스크롤한다.
- * 카드 높이가 제각각이라 10번째 카드의 실제 위치를 재서 높이를 정한다 (창 크기가 바뀌면 다시 잰다).
+ * 칸의 카드 자리를 그린다. 카드가 10개를 넘으면 10번째 카드 아래까지만 보이고 칸 안에서 스크롤한다.
+ * 카드 높이가 제각각이라 10번째 카드의 실제 위치를 재고, 창 크기가 바뀌면 다시 잰다.
  */
 function ColumnBody({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -261,7 +260,6 @@ function ColumnBody({ children }: { children: ReactNode }) {
     const fit = () => {
       const cards = el.querySelectorAll<HTMLElement>('[data-task-card]')
       const last = cards[VISIBLE_CARDS - 1]
-      // 아래 여백 4px: 마지막 카드의 그림자가 잘리지 않게
       el.style.maxHeight = cards.length > VISIBLE_CARDS && last ? `${Math.ceil(last.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop) + 4}px` : ''
     }
     fit()
@@ -275,15 +273,16 @@ function ColumnBody({ children }: { children: ReactNode }) {
   )
 }
 
+/** TaskCard 가 받는 값(작업 · 프로젝트 키 · 끄는 중 여부 · 끌기 · 놓기 핸들러)을 정한다. */
 type CardProps = {
   task: Task
   projectKey: string
   dragging: boolean
   onDragStart: (e: DragEvent) => void
   onDragEnd: () => void
-  /** 이 카드 위에 놓으면 그 바로 위 자리로 */
   onDrop: (e: DragEvent) => void
 }
+/** 작업 카드(유형 · 키 · 제목 · 우선순위 · 라벨 · 담당자 · 기한 · 체크리스트 · 댓글 수)를 끌 수 있는 링크로 그리고, 누르면 작업 상세로 간다. */
 function TaskCard({ task: x, projectKey, dragging, onDragStart, onDragEnd, onDrop }: CardProps) {
   const TypeIcon = x.type === 'BUG' ? TriangleAlert : x.type === 'RESEARCH' ? Search : SquareCheck
   return (

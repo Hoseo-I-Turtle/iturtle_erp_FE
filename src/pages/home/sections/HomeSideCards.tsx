@@ -13,7 +13,11 @@ const SERVICE_ICON: Record<Service['icon'], LucideIcon> = {
   github: GitBranch,
 }
 
-/** 이번 주 일정 */
+// @jemin6372 @gaeul2854
+/**
+ * 이번 주 일정 카드를 그린다.
+ * 홈 화면(HomePage)이 오른쪽에 둔다.
+ */
 export function WeekEventsCard({ weekEvents }: { weekEvents: Resource<WeekEvent[]> }) {
   return (
     <Card className={s.decorHost}>
@@ -43,7 +47,10 @@ export function WeekEventsCard({ weekEvents }: { weekEvents: Resource<WeekEvent[
   )
 }
 
-/** 최근 공지 */
+/**
+ * 최근 공지 카드를 그린다.
+ * 홈 화면(HomePage)이 오른쪽에 둔다.
+ */
 export function RecentNoticesCard({ recentNotices }: { recentNotices: Resource<NoticeSummary[]> }) {
   return (
     <Card className={s.decorHost}>
@@ -74,7 +81,10 @@ export function RecentNoticesCard({ recentNotices }: { recentNotices: Resource<N
   )
 }
 
-/** 서비스 바로 가기 (권한 없으면 흐리게) */
+/**
+ * 서비스 바로 가기 카드를 그린다. 권한 없는 서비스는 흐리게 보인다.
+ * 홈 화면(HomePage)이 오른쪽에 둔다.
+ */
 export function ServiceLinksCard({ services }: { services: Resource<Service[]> }) {
   return (
     <Card>

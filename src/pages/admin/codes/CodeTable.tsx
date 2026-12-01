@@ -4,11 +4,12 @@ import { Empty, Switch } from '../../../components/ui'
 import { splitRef, type CodeRowView, type CodeTable as CodeTableData } from '../../../api/admin'
 import s from '../CodesPage.module.css'
 
+// @jemin6372
+/** 상세 코드 표가 받는 값이다. 표 데이터 · 보일 참조 칸 · SSO 앱 여부 · 고른 행과 사용 전환 · 시크릿 발급 콜백을 담는다. */
 type Props = {
   table: NonNullable<CodeTableData>
   cols: CSSProperties
   ssoApp: boolean
-  /** secret 발급은 sso-admin 만 (아니면 버튼을 숨긴다) */
   showLock: boolean
   selectedRow: string
   onSelect: (code: string) => void
@@ -16,7 +17,10 @@ type Props = {
   onIssueSecret: (app: string) => void
 }
 
-/** 상세 코드 표: 코드 · 표시 이름 · 참조 칸 · 사용 · secret 발급 */
+/**
+ * 고른 그룹의 상세 코드를 코드 · 표시 이름 · 참조 칸 · 사용 여부 · secret 발급 칸으로 된 표로 그린다.
+ * 공통코드 화면(CodesPage)이 쓴다.
+ */
 export function CodeTable({ table, cols, ssoApp, showLock, selectedRow, onSelect, onToggle, onIssueSecret }: Props) {
   return (
     <>

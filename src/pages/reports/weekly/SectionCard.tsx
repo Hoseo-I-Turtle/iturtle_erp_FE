@@ -6,9 +6,10 @@ import { FIELDS, sectionReady } from './constants'
 import { ProjectActivity } from './ProjectActivity'
 import s from '../WeeklyReportPage.module.css'
 
+// @jemin6372
 /**
- * 보고의 프로젝트 칸 하나 (2026-11-20): 한 일 · 계획 · 이슈 + 그 프로젝트 작업 · GitHub 활동. 접고 펼 수 있다.
- * readOnly(지난 주 · 남의 보고, ERP-39)면 글은 읽기만, 작업은 칩만, 제출 준비 표시는 없다.
+ * 보고의 프로젝트 칸 하나(한 일 · 계획 · 이슈와 그 프로젝트 작업 · GitHub 활동)를 접고 펼 수 있게 그린다.
+ * 읽기 전용(지난 주 · 남의 보고)이면 글은 읽기만, 작업은 칩만 보인다. 주간 보고 화면과 남의 보고 보기가 쓴다.
  */
 export function SectionCard({
   section,
@@ -29,7 +30,6 @@ export function SectionCard({
   onRemoveTask?: (key: string) => void
   onRestoreTask?: (key: string) => void
   readOnly?: boolean
-  /** 칸 아래에 붙일 것 (칸 코멘트 등) */
   children?: ReactNode
 }) {
   const [open, setOpen] = useState(true)

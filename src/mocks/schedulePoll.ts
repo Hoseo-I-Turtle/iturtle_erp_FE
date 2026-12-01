@@ -1,9 +1,10 @@
-// 모임 날짜 정하기(시간 맞추기) 목업
+// @gaeul2854
+/** 모임 날짜 정하기(시간 맞추기) 목업 한 건. */
 export type SchedulePoll = {
   id: string
   title: string
   project: string
-  durationSlots: number // 1칸 = 1시간
+  durationSlots: number
   place: string
   deadline: string
   dday: string
@@ -11,7 +12,6 @@ export type SchedulePoll = {
   audience: string
   days: { key: string; label: string; long: string }[]
   hours: number[]
-  /** 내 개인 일정으로 막힌 칸: "dayIdx-hour" → 라벨(첫 칸에만 표시) */
   myBusy: Record<string, string>
   myAvailability: string[]
   others: { name: string; role: string; availability: string[] }[]
@@ -27,7 +27,6 @@ const days = [
 ]
 const hours = [10, 11, 12, 13, 14, 15, 16, 17, 18]
 
-/** 디자인 시안의 '전체 결과' 숫자 (나 포함). 다른 응답자 가용 칸을 여기서 역산해 만든다. */
 const TOTALS = [
   [3, 5, 2, 0, 5],
   [3, 5, 3, 0, 5],
@@ -48,13 +47,13 @@ const OTHERS = [
   { name: '정교수', role: '교수' },
 ]
 
+/** 다른 참여자들이 고른 가능 시간을 만든다. */
 function buildOthers() {
   const avail = OTHERS.map(() => [] as string[])
   hours.forEach((h, hi) =>
     days.forEach((_, d) => {
       const key = `${d}-${h}`
       const need = Math.max(0, TOTALS[hi][d] - (MINE.includes(key) ? 1 : 0))
-      // 칸마다 시작 사람을 돌려서 고르게 분포
       for (let k = 0; k < need; k++) avail[(d + hi + k) % OTHERS.length].push(key)
     }),
   )

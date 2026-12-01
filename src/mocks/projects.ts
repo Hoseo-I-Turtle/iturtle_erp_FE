@@ -1,6 +1,9 @@
-// 프로젝트 목업 — 필드 이름은 docs/api/30-project.md 의 ProjectSummary 를 따른다
+// @gaeul2854
+/** 프로젝트 상태(화면용). */
 export type ProjectStatus = 'PREPARING' | 'ACTIVE' | 'DONE' | 'ARCHIVED'
+/** 프로젝트 카테고리 기본 코드. */
 export type ProjectCategory = 'DEV' | 'SEMINAR' | 'PAPER' | 'CONTEST'
+/** 프로젝트에 이을 수 있는 서비스 코드. */
 export type ServiceCode = 'GITHUB' | 'JENKINS' | 'VAULT' | 'PENPOT'
 
 export const PROJECT_CATEGORY_NAME: Record<ProjectCategory, string> = {
@@ -17,6 +20,7 @@ export const PROJECT_STATUS_NAME: Record<ProjectStatus, string> = {
 }
 export const MY_ROLE_NAME = { MANAGER: '내가 관리자', MEMBER: '참여자', NONE: '참여 안 함' } as const
 
+/** 프로젝트 목록 목업 한 건(ProjectSummary 필드 이름을 따른다). */
 export type ProjectSummary = {
   projectKey: string
   name: string
@@ -32,6 +36,7 @@ export type ProjectSummary = {
   nextMilestone: { name: string; dueOn: string; ratio: number } | null
 }
 
+/** 목업 프로젝트 값을 타입 검사만 하고 그대로 돌려준다. */
 const P = (x: ProjectSummary) => x
 
 export const projects: ProjectSummary[] = [
@@ -46,4 +51,5 @@ export const projects: ProjectSummary[] = [
   P({ projectKey: 'OLD', name: '2025 연구실 홈페이지', status: 'ARCHIVED', visibility: 'LAB', categoryCode: 'DEV', summary: '이전 홈페이지 (보관)', startsOn: '2025-01-01', endsOn: '2025-06-30', myRole: 'NONE', memberPreview: ['오세훈'], services: ['GITHUB'], nextMilestone: null }),
 ]
 
+/** 키로 목업 프로젝트를 찾는다(없으면 첫 프로젝트). */
 export const findProject = (key?: string) => projects.find((p) => p.projectKey === key) ?? projects[0]

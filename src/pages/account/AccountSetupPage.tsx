@@ -8,17 +8,20 @@ import { api, ApiError } from '../../api/client'
 import { PasswordInput } from './PasswordInput'
 import s from './auth.module.css'
 
-/** 백엔드 CredentialPolicyService: 10~64자(코드 포인트), UTF-8 72바이트 이하, 로그인 ID 와 다름(대소문자 무시) */
+// @jemin6372
+/** 비밀번호가 서버 규칙의 길이(10~64자, UTF-8 72바이트 이하)를 지키는지 본다. */
 const lengthOk = (v: string) => {
   const n = [...v].length
   return n >= 10 && n <= 64 && new TextEncoder().encode(v).length <= 72
 }
 
+/** 초대 링크 주인(로그인 ID · 이름 · 만료 시각). */
 type Target = { loginId: string; name: string; expiresAt: string | null }
 
-/** 메일 링크의 #token= (fragment 라 서버 · 프록시 접속 기록에 남지 않는다) */
+/** 메일 링크 주소의 #token= 값을 읽는다(fragment 라 서버 접속 기록에 남지 않는다). */
 const tokenFromHash = () => new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token') ?? ''
 
+/** 만료 시각을 'M/D HH:mm까지' 로 바꾼다. */
 const expiresText = (iso: string | null) => {
   if (!iso) return ''
   const d = new Date(iso)
@@ -26,14 +29,13 @@ const expiresText = (iso: string | null) => {
 }
 
 /**
- * 초대 메일 링크로 처음 비밀번호 정하기 (/account/setup#token=…, IV-1 · IV-2). 로그인 없이 연다.
- * 링크를 확인하고(누구의 링크인지 · 만료), 새 비밀번호를 정하면 바로 로그인할 수 있다.
+ * 초대 메일 링크로 처음 비밀번호를 정하는 화면(/account/setup#token=…, IV-1 · IV-2). 로그인 없이 연다.
+ * 링크 주인과 만료를 확인하고, 새 비밀번호를 정하면 바로 로그인할 수 있다.
  */
 export function AccountSetupPage() {
   const live = getDataMode() === 'live'
   const navigate = useNavigate()
   const [token] = useState(tokenFromHash)
-  // 목업은 링크 확인 없이 보여 준다
   const [target, setTarget] = useState<Target | null>(() =>
     live ? null : { loginId: 'daeun', name: '정다은', expiresAt: new Date(Date.now() + 24 * 3600_000).toISOString() },
   )

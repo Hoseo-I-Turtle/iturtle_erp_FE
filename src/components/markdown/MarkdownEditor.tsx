@@ -32,9 +32,10 @@ const DIAGRAMS: { label: string; kind: string; template: string }[] = [
   { label: '마인드맵', kind: 'mindmap', template: 'mindmap\n  root((주제))\n    가지1\n    가지2' },
 ]
 
+// @jemin6372 @gaeul2854
+/** 편집기 보기: 쓰기만 · 나란히 · 미리 보기. */
 type Mode = 'write' | 'split' | 'preview'
 
-/** 툴바 버튼: 선택 영역 앞뒤에 붙일 글자 */
 const TOOLS: { icon: LucideIcon; label: string; before: string; after: string; fallback: string }[] = [
   { icon: Bold, label: '굵게', before: '**', after: '**', fallback: '굵게' },
   { icon: Italic, label: '기울임', before: '_', after: '_', fallback: '기울임' },
@@ -47,6 +48,7 @@ const TOOLS: { icon: LucideIcon; label: string; before: string; after: string; f
   { icon: Paperclip, label: '첨부', before: '[첨부: ', after: ']', fallback: '파일 이름' },
 ]
 
+/** Markdown 편집기 속성. */
 type Props = {
   value: string
   onChange: (v: string) => void
@@ -55,14 +57,13 @@ type Props = {
   minHeight?: number
 }
 
+/** Markdown 편집기. 도구 막대 · 쓰기/미리 보기 전환 · @ 언급 자동완성을 갖고, 공지 · 자료 · 회의록 · 작업 상세 쓰기 칸이 쓴다. */
 export function MarkdownEditor({ value, onChange, projectKey, placeholder, minHeight = 360 }: Props) {
   const [mode, setMode] = useState<Mode>('split')
   const [menu, setMenu] = useState(false)
-  // @ 를 치면 사람 고르기 (ERP-34). 고르면 @로그인ID 를 넣는다
   const { ref: mentionRef, detect: detectMention, onKeyDown: mentionKeyDown, popup: mentionPopup, close: closeMention } = useAtMention<HTMLTextAreaElement>(value, onChange, 'inside')
   const ta = mentionRef
 
-  /** 선택 영역을 감싸거나 커서 위치에 넣는다 */
   const insert = (before: string, after = '', fallback = '') => {
     const el = ta.current
     if (!el) return onChange(value + before + fallback + after)

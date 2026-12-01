@@ -1,4 +1,3 @@
-// 장부 만들기 · 고치기 창과 계좌 주인 넘기기 창 (ERP-44)
 import { useState } from 'react'
 import { ArrowRightLeft, Check } from 'lucide-react'
 import { Button, Checkbox, Modal, Note, Select } from '../../components/ui'
@@ -9,10 +8,14 @@ import { createBook, handOverBook, mockLedger, updateBook, won, type BookInput, 
 import { amountText, memberName, parseAmount, useLedgerMembers } from './common'
 import s from './LedgerPage.module.css'
 
-// ─────────────── 장부 만들기 · 고치기 ───────────────
-
+// @jemin6372
+/** 장부 만들기 · 고치기 창이 받는 값이다. 고칠 장부(없으면 새로 만듦)와 닫기 · 저장 콜백을 담는다. */
 type BookFormProps = { editing?: LedgerBook; onClose: () => void; onSaved: (book: LedgerBook) => void }
 
+/**
+ * 장부 만들기 · 고치기 창이다. 만들 때는 계좌 주인을, 고칠 때는 장부 닫기(읽기 전용) 여부를 더 받고 이름 · 은행 · 계좌번호 · 메모를 저장한다.
+ * 장부 화면(LedgerPage)이 연다.
+ */
 export function BookFormModal({ editing, onClose, onSaved }: BookFormProps) {
   const people = useLedgerMembers()
   const [name, setName] = useState(editing?.name ?? '')
@@ -33,7 +36,6 @@ export function BookFormModal({ editing, onClose, onSaved }: BookFormProps) {
     if (editing && !name.trim()) return setError('장부 이름을 적어 주세요.')
     setError('')
     setBusy(true)
-    // 고칠 때 빈 글자는 그 칸을 비운다 (안 보내면 그대로)
     const body: BookInput = editing
       ? { name: name.trim(), bankName: bankName.trim(), accountNumber: accountNumber.trim(), note: note.trim(), archived, version: editing.version }
       : {
@@ -110,10 +112,13 @@ export function BookFormModal({ editing, onClose, onSaved }: BookFormProps) {
   )
 }
 
-// ─────────────── 계좌 주인 넘기기 ───────────────
-
+/** 계좌 주인 넘기기 창이 받는 값이다. */
 type HandoverProps = { book: LedgerBook; onClose: () => void; onSaved: (book: LedgerBook) => void }
 
+/**
+ * 장부의 계좌 주인을 다른 구성원에게 넘긴다. 넘길 금액 · 새 계좌 · 넘긴 날 · 메모를 함께 남긴다.
+ * 장부 화면(LedgerPage)이 연다.
+ */
 export function HandoverModal({ book, onClose, onSaved }: HandoverProps) {
   const people = useLedgerMembers()
   const [to, setTo] = useState('')

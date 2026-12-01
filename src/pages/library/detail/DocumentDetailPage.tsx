@@ -12,12 +12,17 @@ import { addDocumentFile, fileSize, useDocumentDetail, useDocumentPolicy, VISIBI
 import { DocumentEditModal } from './DocumentEditModal'
 import s from './DocumentDetailPage.module.css'
 
+// @jemin6372
+/** 목업 모드에서 자료 댓글 칸에 보여 줄 예시 댓글을 만든다. */
 const MOCK_COMMENTS = (): CommentItem[] => [
   { id: 'm1', commentId: null, parentId: null, author: '박지훈', ago: '1시간 전', text: '3장 그래프 범례가 잘렸어요. 다음 버전에서 봐 주세요.' },
   { id: 'm2', commentId: null, parentId: null, author: '김민서', ago: '30분 전', text: '고쳐서 v4 로 올릴게요.', reply: true },
 ]
 
-/** 자료 상세 (D-3): 본문 · 파일과 버전 · 링크 · 폴더 · 공개 범위, 고치기(D-4) · 새 버전 · 파일 더하기(D-7) · 댓글 */
+/**
+ * 자료 상세 화면을 그린다. 고칠 수 있으면 고치기 버튼으로 DocumentEditModal 을 열고 저장 뒤 다시 불러온다.
+ * App 라우터가 쓴다.
+ */
 export function DocumentDetailPage() {
   const { id } = useParams()
   const doc = useDocumentDetail(id)
@@ -44,6 +49,7 @@ export function DocumentDetailPage() {
   )
 }
 
+/** 파일 버전 한 줄(버전 · 이름 · 크기 · 올린 사람 · 메모)과 내려받기 링크를 보여 준다. */
 function VersionRow({ v, latest }: { v: DocVersion; latest?: boolean }) {
   return (
     <div className={latest ? `${s.version} ${s.latest}` : s.version}>
@@ -67,7 +73,10 @@ function VersionRow({ v, latest }: { v: DocVersion; latest?: boolean }) {
   )
 }
 
-/** 파일 새 버전 · 새 파일: 고르고 버전 메모를 적어 올린다 (진행 막대 · 취소). logicalName 이 있으면 그 파일의 다음 버전 */
+/**
+ * 파일을 고르고 버전 메모를 적어 진행 막대 · 취소와 함께 올린다.
+ * logicalName 이 있으면 그 파일의 다음 버전으로, 없으면 새 파일로 더한다.
+ */
 function FileUploader({ documentId, logicalName, onDone, label }: { documentId: number; logicalName: string | null; onDone: () => void; label: string }) {
   const input = useRef<HTMLInputElement>(null)
   const ctrl = useRef<AbortController | null>(null)
@@ -146,6 +155,7 @@ function FileUploader({ documentId, logicalName, onDone, label }: { documentId: 
   )
 }
 
+/** 자료 본문 · 파일과 버전 · 링크 · 자료 정보 · 댓글을 그리고 새 버전 · 파일 더하기를 둔다. */
 function DocumentBody({ d, onChanged }: { d: DocumentDetail; onChanged: () => void }) {
   const me = useMe().data
   return (

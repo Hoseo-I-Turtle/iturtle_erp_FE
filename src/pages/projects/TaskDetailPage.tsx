@@ -47,9 +47,11 @@ import s from './TaskDetailPage.module.css'
 const FLOW: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE']
 const LINK_ICON = { minutes: ClipboardList, pr: GitBranch, build: Play, thread: MessageSquare, task: SquareCheck }
 
+// @jemin6372 @gaeul2854
+/** API 오류면 서버 메시지를, 아니면 주어진 기본 문구를 돌려준다. */
 const errMsg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
-/** 바뀐 칸 → T-4 본문 (빈 날짜 · 설명은 null = 비우기) */
+/** 바뀐 속성 칸을 작업 수정(T-4) 요청 본문으로 바꾼다. 빈 날짜 · 설명은 null 로 보내 비운다. */
 function toPatch(next: Partial<TaskFields>): TaskPatch {
   const p: TaskPatch = {}
   if (next.title !== undefined) p.title = next.title
@@ -63,7 +65,7 @@ function toPatch(next: Partial<TaskFields>): TaskPatch {
   return p
 }
 
-/** 낱말 뒤에 붙일 조사 '로' / '으로' (받침이 없거나 ㄹ 이면 '로': 검토로 · 할 일로, 그 밖의 받침이면 '으로': 진행 중으로) */
+/** 낱말 뒤에 붙일 조사 '로' / '으로' 를 돌려준다. 받침이 없거나 ㄹ 이면 '로', 그 밖의 받침이면 '으로' 이다. */
 function ro(word: string) {
   const code = word.charCodeAt(word.length - 1) - 0xac00
   if (code < 0 || code > 11171) return '로'
@@ -71,10 +73,10 @@ function ro(word: string) {
   return final === 0 || final === 8 ? '로' : '으로'
 }
 
+/** 작업 상세 화면을 연다. 상세를 불러오고 활동 기록은 끝에 닿으면 다음 페이지를 이어 붙인다. */
 export function TaskDetailPage() {
   const { key, taskKey } = useParams()
   const detail = useTaskDetail(key, taskKey)
-  // 활동 기록: 목록 끝에 닿으면 다음 페이지를 이어 붙인다
   const moreActivity = useLoadMore(detail, detail.data?.activityHasNext, (d) => fetchMoreTaskActivity(key, taskKey, d))
   return (
     <Loadable resource={detail} label="작업 상세">
@@ -83,14 +85,16 @@ export function TaskDetailPage() {
   )
 }
 
+/**
+ * 작업 상세 본문이다. 상태 옮기기 · 반려, 제목 · 설명 · 속성 바로 고치기, 체크리스트, 댓글 · 활동, 구독을 맡는다.
+ * 화면을 먼저 바꾸고 서버가 거절하면 되돌린다.
+ */
 function TaskDetailView({ d, projectKey, reload, moreActivity }: { d: TaskDetailData; projectKey: string; reload: () => void; moreActivity: LoadMoreState }) {
   const task = d.task
   const ME = d.me
 
   const [status, setStatus] = useState<TaskStatus>(task.status)
-  // 취소된 작업 (서버 CANCELLED). 화면 상태 칸에는 없어 따로 들고, '할 일로 되돌리기'(CANCELLED → TODO)만 할 수 있다
   const [cancelled, setCancelled] = useState(!!task.cancelled)
-  // 상태를 옮길 때마다 서버가 올려 주는 동시 수정 값 (T-7)
   const [version, setVersion] = useState(task.version ?? 0)
   const [checklist, setChecklist] = useState(d.checklist)
   const [comments, setComments] = useState(d.comments)
@@ -99,7 +103,6 @@ function TaskDetailView({ d, projectKey, reload, moreActivity }: { d: TaskDetail
   const [subscribed, setSubscribed] = useState(d.watching)
   const [watchCount, setWatchCount] = useState(d.watchCount)
   const [notice, setNotice] = useState<string | null>(null)
-  // 바로 고치기 (ERP-12)
   const [fields, setFields] = useState(d.fields)
   const formOptions = useTaskFormOptions(projectKey, d.fields.canEdit)
   const editable = fields.canEdit && !cancelled
@@ -114,7 +117,6 @@ function TaskDetailView({ d, projectKey, reload, moreActivity }: { d: TaskDetail
   const done = checklist.filter((c) => c.done).length
   const idx = cancelled ? -1 : FLOW.indexOf(status)
   const next: TaskStatus | undefined = cancelled ? 'TODO' : FLOW[idx + 1]
-  // 구독자 얼굴: 내 구독 여부만 화면에서 바꾼다
   const subscribers = subscribed ? (d.subscribers.includes(ME) ? d.subscribers : [...d.subscribers, ME]) : d.subscribers.filter((n) => n !== ME)
   const shownWatchCount = watchCount + (subscribed === d.watching ? 0 : subscribed ? 1 : -1)
 
@@ -132,7 +134,6 @@ function TaskDetailView({ d, projectKey, reload, moreActivity }: { d: TaskDetail
       })
   }
 
-  /** 상태 옮기기: 화면에서 바로 바꾸고, 서버가 거절하면 되돌린다 (T-7) */
   const transition = (to: TaskStatus, reason?: string, onFail?: () => void) => {
     const before = status
     setNotice(null)
@@ -143,14 +144,12 @@ function TaskDetailView({ d, projectKey, reload, moreActivity }: { d: TaskDetail
         setStatus(before)
         onFail?.()
         setNotice(errMsg(e, '상태를 바꾸지 못했어요.'))
-        // 다른 사람이 먼저 고쳤으면 새로 불러온다
         if (e instanceof ApiError && e.code === 'P101') reload()
       })
   }
 
   const advance = () => {
     if (!next) return
-    // 서버와 같은 이동 규칙 (TaskService.TRANSITIONS)
     const rule = transitionRule(cancelled ? 'CANCELLED' : status, next)
     if (!rule) return setNotice('이 상태로는 옮길 수 없어요.')
     if (next === 'IN_PROGRESS' && !task.assignee) return setNotice('담당자가 없는 작업은 진행 중으로 옮길 수 없어요.')
@@ -166,7 +165,6 @@ function TaskDetailView({ d, projectKey, reload, moreActivity }: { d: TaskDetail
   const reject = () => {
     if (!draft.trim()) return setNotice('반려하려면 사유를 댓글 칸에 먼저 써 주세요.')
     const reason = draft
-    // 실서버는 사유를 반려 사유 댓글(REJECT_REASON)로 서버가 만든다. 화면에는 바로 보여 준다.
     const temp = { author: ME, ago: '방금', body: `반려: ${reason}` }
     setComments((c) => [...c, temp])
     setDraft('')
@@ -176,7 +174,6 @@ function TaskDetailView({ d, projectKey, reload, moreActivity }: { d: TaskDetail
     })
   }
 
-  /** 칸을 바로 고친다: 화면에서 먼저 바꾸고, 서버가 거절하면 되돌린다. 다른 사람이 먼저 고쳤으면(P101) 새로 불러온다 */
   const saveFields = (next: Partial<TaskFields>) => {
     const before = fields
     setFields({ ...fields, ...next })
@@ -252,7 +249,6 @@ function TaskDetailView({ d, projectKey, reload, moreActivity }: { d: TaskDetail
     whenLive(() => setWatching(task.taskKey, on))
       .then((r) => {
         if (!r) return
-        // 서버 숫자를 기준으로 맞춘다 (내 구독이 반영된 값)
         setWatchCount(r.count - (r.watching === d.watching ? 0 : r.watching ? 1 : -1))
       })
       .catch((e: unknown) => {

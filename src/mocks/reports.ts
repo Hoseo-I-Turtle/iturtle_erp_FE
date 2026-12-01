@@ -1,4 +1,5 @@
-// 주간 보고 목업 — docs/api/32-minute-report.md
+// @jemin6372 @gaeul2854
+/** 주간 보고에서 고를 수 있는 주(이름 · 기간 · 마감). */
 export type ReportWeek = { label: string; range: string; deadline: string }
 
 export const weeks: ReportWeek[] = [
@@ -30,7 +31,6 @@ export const myReport = {
   ],
 }
 
-/** 지난 주 칸 (프로젝트 키 → 한 일 · 계획 · 이슈) */
 export const lastWeekReport: Record<string, { done: string; next: string; issues: string }> = {
   DEFME: { done: 'SSO 5단계 마무리 · Penpot 콜백 경로 조사', next: 'OIDC 로그아웃 테스트 · 로그인 화면 리팩터링', issues: '' },
   SEM: { done: '세미나 주제 정하기', next: '발표 목차 · 실습 예제', issues: '' },
@@ -45,6 +45,7 @@ export const github = {
   ],
 }
 
+/** 주간 보고 제출 현황 한 줄. */
 export type Submission = {
   name: string
   state: 'SUBMITTED' | 'LATE' | 'MISSING'

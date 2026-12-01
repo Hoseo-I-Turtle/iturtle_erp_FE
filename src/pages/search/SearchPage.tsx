@@ -1,4 +1,3 @@
-// 통합 검색 화면 (CMN-2) — 상단 검색창에서 Enter 로 온다. /search?q=검색어&kind=TASK
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -22,6 +21,8 @@ import { MIN_KEYWORD, SEARCH_KINDS, searchMore, useUnifiedSearch, type SearchGro
 import { useGoSearch } from './useGoSearch'
 import s from './SearchPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** 검색 결과 종류 탭 값으로, 전체(ALL) 또는 한 종류다. */
 type KindFilter = 'ALL' | SearchKind
 
 const KIND_ICON: Record<SearchKind, LucideIcon> = {
@@ -35,8 +36,13 @@ const KIND_ICON: Record<SearchKind, LucideIcon> = {
   MEMBER: Users,
 }
 const KIND_LABEL = Object.fromEntries(SEARCH_KINDS.map((k) => [k.kind, k.label])) as Record<SearchKind, string>
+/** 주소의 kind 값이 아는 검색 종류인지 가린다. */
 const isKind = (v: string | null): v is SearchKind => SEARCH_KINDS.some((k) => k.kind === v)
 
+/**
+ * 주소의 q · kind 로 통합 검색 화면을 그리고, 종류 탭을 바꾸면 주소를 바꾼다. 검색어가 바뀌면 더 받은 결과를 처음부터 다시 받는다.
+ * 라우터가 연다.
+ */
 export function SearchPage() {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
@@ -47,12 +53,12 @@ export function SearchPage() {
   return (
     <>
       <PageHeader title="검색" subtitle="공지 · 작업 · 자료 · 회의록 · 스레드 · 정책 · 프로젝트 · 구성원을 한 번에 찾아요" />
-      {/* 검색어가 바뀌면 "더 보기"로 더 받은 것도 처음부터 */}
       <SearchView key={q} q={q} kind={kind} onKind={setKind} />
     </>
   )
 }
 
+/** 검색창을 그리고 2글자 이상일 때 통합 검색 결과를 불러온다. Enter 는 작업 번호면 그 작업으로 바로 간다. */
 function SearchView({ q, kind, onKind }: { q: string; kind: KindFilter; onKind: (k: KindFilter) => void }) {
   const goSearch = useGoSearch()
   const [text, setText] = useState(q)
@@ -94,14 +100,14 @@ function SearchView({ q, kind, onKind }: { q: string; kind: KindFilter; onKind: 
   )
 }
 
-/** 종류별 "더 보기" · "다시 시도"로 받은 상태 (첫 결과를 대신한다) */
+/** 종류별 "더 보기" · "다시 시도"로 받은 결과와 페이지 · 로딩 상태다. 첫 결과를 대신한다. */
 type MoreState = SearchGroup & { page: number; loading: boolean; moreError?: boolean }
 
+/** 검색 결과를 종류 탭과 종류별 묶음으로 보여 주고, 묶음마다 다음 페이지를 붙이거나 실패한 묶음을 다시 받는다. */
 function Results({ q, groups, kind, onKind }: { q: string; groups: SearchGroup[]; kind: KindFilter; onKind: (k: KindFilter) => void }) {
   const [more, setMore] = useState<Partial<Record<SearchKind, MoreState>>>({})
   const merged = groups.map((g): MoreState => more[g.kind] ?? { ...g, page: 0, loading: false })
 
-  /** page 를 받아 붙인다 (page 0 이면 다시 시도라 새로 채운다) */
   const load = (g: MoreState, page: number) => {
     setMore((m) => ({ ...m, [g.kind]: { ...g, loading: true } }))
     searchMore(g.kind, q, page)
@@ -142,6 +148,7 @@ function Results({ q, groups, kind, onKind }: { q: string; groups: SearchGroup[]
   )
 }
 
+/** 검색 종류 하나의 결과 목록을 그리고 더 보기 · 다시 시도 버튼을 단다. */
 function GroupBlock({ q, g, onMore, onRetry }: { q: string; g: MoreState; onMore: () => void; onRetry: () => void }) {
   const Icon = KIND_ICON[g.kind]
   return (
@@ -178,9 +185,10 @@ function GroupBlock({ q, g, onMore, onRetry }: { q: string; g: MoreState; onMore
   )
 }
 
+/** 정규식 특수 문자를 이스케이프해 검색어를 글자 그대로 찾게 한다. */
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** 검색어(띄어 쓴 낱말마다)를 칠한다 (CMN-2-05). 대소문자는 가리지 않는다 */
+/** 검색어의 띄어 쓴 낱말마다 본문에서 대소문자 없이 찾아 칠한다. */
 function Highlight({ text, keyword }: { text: string; keyword: string }) {
   const terms = keyword
     .split(/\s+/)
@@ -189,6 +197,5 @@ function Highlight({ text, keyword }: { text: string; keyword: string }) {
     .map(escapeRe)
   if (terms.length === 0) return <>{text}</>
   const parts = text.split(new RegExp(`(${terms.join('|')})`, 'gi'))
-  // 잡는 괄호로 나누면 홀수 자리가 검색어와 맞은 부분이다
   return <>{parts.map((p, i) => (i % 2 === 1 ? <mark key={i} className={s.mark}>{p}</mark> : p))}</>
 }

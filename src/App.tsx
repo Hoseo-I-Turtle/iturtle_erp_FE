@@ -50,19 +50,9 @@ import { NotificationsPage } from './pages/account/NotificationsPage'
 import { IS_PROD } from './lib/dataMode'
 import { applyLoginReturn } from './lib/loginReturn'
 
-// 방금 로그인해서 / 에 왔으면, 로그인 화면으로 보내지기 전에 보던 주소로 바꾼 뒤 라우터를 만든다
 applyLoginReturn()
 
-/*
- * 백엔드가 브라우저를 보내는 화면 주소 (바꾸면 백엔드와 같이 바꿔야 한다)
- * - /login, /login?error, /login?logout, /login?expired  (AuthSecurityConfig, LoginFailureHandler, SsoLogoutSuccessHandler)
- * - /account/password  임시 비밀번호로 로그인했을 때 (PasswordChangeRequiredFilter.PASSWORD_PAGE)
- * - /account/setup#token=…  초대 메일 링크 (InvitationMailService, 로그인 없이)
- * - /, /?denied=<client_id>  로그인 성공 기본 주소, SSO 접근 역할이 없을 때 (LoginSuccessHandler, SsoAppAccessFilter)
- * - /profile?github=linked | error&code=G00x  GitHub 연결 결과 (GithubProperties.profileUrl 기본값)
- */
 const router = createBrowserRouter([
-  // 목업 / 실서버 고르기는 개발 서버에만 있다
   { path: '/start', element: IS_PROD ? <Navigate to="/" replace /> : <StartPage /> },
   { path: '/login', element: <ModeGate><LoginPage /></ModeGate> },
   { path: '/logout', element: <ModeGate><LogoutPage /></ModeGate> },
@@ -74,8 +64,6 @@ const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: '/', element: <HomePage /> },
-      // 공지 목록 화면은 디자인에 아직 없어 최신 공지 상세로 보낸다
-      // 공지 목록 화면은 아직 디자인 전 (docs/missing-screens.md) — 목업 공지로 보내지 않는다
       { path: '/notices', element: <NoticeListPage /> },
       { path: '/notices/:id', element: <NoticeDetailPage /> },
       { path: '/calendar', element: <CalendarPage /> },
@@ -114,7 +102,6 @@ const router = createBrowserRouter([
       { path: '/library', element: <LibraryPage /> },
       { path: '/library/:id', element: <DocumentDetailPage /> },
       { path: '/members', element: <MembersPage /> },
-      // 통합 검색 (CMN-2). 상단 검색창 Enter → /search?q=
       { path: '/search', element: <SearchPage /> },
       {
         path: '/admin',
@@ -134,7 +121,6 @@ const router = createBrowserRouter([
       { path: '/profile', element: <ProfilePage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '/settings/theme', element: <ThemeSettingsPage /> },
-      // 예전 주소
       { path: '/me', element: <Navigate to="/profile" replace /> },
       { path: '/notifications', element: <NotificationsPage /> },
       { path: '*', element: <PlaceholderPage title="페이지를 찾을 수 없어요" /> },
@@ -142,6 +128,11 @@ const router = createBrowserRouter([
   },
 ])
 
+// @jemin6372 @gaeul2854
+/**
+ * 앱 전체 화면 주소와 레이아웃을 묶은 라우터를 그리는 최상위 컴포넌트. main.tsx 가 마운트한다.
+ * /login · /account/password · /account/setup · / · /profile 은 백엔드가 브라우저를 보내는 주소라 바꾸면 백엔드도 같이 바꾼다.
+ */
 export default function App() {
   return <RouterProvider router={router} />
 }

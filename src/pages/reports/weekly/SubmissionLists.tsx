@@ -6,7 +6,11 @@ import { STATE_LABEL } from './constants'
 import { ReportViewPanel } from './ReportViewPanel'
 import s from '../WeeklyReportPage.module.css'
 
-/** 제출 현황 탭: 이름 · 제출 상태 */
+// @jemin6372
+/**
+ * 제출 현황 탭에서 구성원마다 이름과 제출 상태를 나열한다.
+ * 주간 보고 화면이 쓴다.
+ */
 export function SubmissionStatusList({ list }: { list: Submission[] }) {
   return (
     <ul className={s.statusList}>
@@ -21,7 +25,10 @@ export function SubmissionStatusList({ list }: { list: Submission[] }) {
   )
 }
 
-/** 구성원별 보고 탭: 요약이 있는 보고만. 누르면 보고를 펼쳐 칸 · 확인 · 칸 코멘트 */
+/**
+ * 구성원별 보고 탭에서 요약이 있는 보고만 나열하고, 누르면 그 보고(칸 · 확인 · 칸 코멘트)를 펼친다.
+ * 주간 보고 화면이 쓴다.
+ */
 export function MemberReportList({ list }: { list: Submission[] }) {
   const [open, setOpen] = useState<number | null>(null)
   return (

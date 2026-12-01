@@ -11,8 +11,14 @@ import type { SignupTab } from './signups/status'
 import a from './admin.module.css'
 import s from './SignupsPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** 목업 모드에서 승인할 때 보여 줄 임시 비밀번호를 무작위로 만든다. */
 const randomPw = () => Math.random().toString(36).slice(2, 10) + '#7'
 
+/**
+ * 관리 › 가입 신청 화면이다. 신청 목록과 프리셋을 불러와 다 받으면 본문을 그린다.
+ * 라우터(App)가 관리 메뉴에 둔다.
+ */
 export function SignupsPage() {
   const res = useSignups()
   return (
@@ -22,6 +28,7 @@ export function SignupsPage() {
   )
 }
 
+/** 상태 탭별 가입 신청 목록과 고른 신청의 정보를 보여 주고, 프리셋을 골라 승인하거나 거절한다. 승인하면 임시 비밀번호를 알려 준다. */
 function SignupsView({ data }: { data: SignupsData }) {
   const { presets } = data
   const [reqs, setReqs] = useState(data.requests)
@@ -36,7 +43,6 @@ function SignupsView({ data }: { data: SignupsData }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
-  // 실서버: 로그인 ID 를 칠 때마다 부르지 않도록 잠깐 기다렸다 확인한다 (3-2)
   const [checkId, setCheckId] = useState(loginId)
   useEffect(() => {
     const t = window.setTimeout(() => setCheckId(loginId), 300)
@@ -48,14 +54,12 @@ function SignupsView({ data }: { data: SignupsData }) {
   const sel = reqs.find((r) => r.id === id) ?? list[0]
   const count = (t: SignupTab) => reqs.filter((r) => r.status === t).length + data.extra[t]
 
-  // 백엔드 CredentialPolicyService 와 같은 규칙 (영문 소문자로 시작, 소문자 · 숫자 · . _ - 4~30자)
   const localValid = /^[a-z][a-z0-9._-]{3,29}$/.test(loginId)
   const result = checkId === loginId ? check.data : null
   const taken = isLive()
     ? !!result && !result.available
     : adminMembers.some((m) => m.loginId === loginId) || (sel?.idTaken && loginId === sel.wantedId)
   const valid = result ? result.valid : localValid
-  // 실서버에서 확인 중이면 승인을 잠깐 막는다
   const checking = isLive() && !!loginId && (checkId !== loginId || check.loading)
 
   const choose = (r: SignupRequest) => {
@@ -83,9 +87,8 @@ function SignupsView({ data }: { data: SignupsData }) {
             : {
                 decision: 'APPROVE',
                 loginId,
-                studentNumber: null, // 비우면 신청서 학번, 없으면 다음 인턴 번호
+                studentNumber: null,
                 joinedOn: joinDate,
-                // 비우면 서버가 "인턴 기본" 을 적용한다. roleCodes 는 프리셋 밖에 더 줄 역할만 (지금 화면에는 없음)
                 presetIds: p ? [Number(p.id)] : [],
                 roleCodes: [],
               },

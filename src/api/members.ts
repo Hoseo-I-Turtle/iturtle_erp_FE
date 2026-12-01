@@ -1,5 +1,3 @@
-// 구성원 API — docs/api/10-member.md 1-1 · 2-1 / 30-project.md P-1 (?memberId=) / 50-infra.md G-3 / sso GET /sso/apps
-// 응답을 화면이 쓰는 mocks/members.ts 의 Member 모양으로 바꾼다.
 import { useSyncExternalStore } from 'react'
 import { api, serverRoot } from './client'
 import { dotDate, fetchAllPages, MAX_PAGE_SIZE, type MemberStatusCode, type MemberTypeCode, type PageResponse } from './types'
@@ -7,29 +5,28 @@ import { GRADUATE_TOTAL, ME_ID, members as mockMembers, type Member } from '../m
 import { useResource } from './useResource'
 import { getDataMode } from '../lib/dataMode'
 
-/** 서버가 준 '/api/v1/files/…' 주소를 API 서버 기준으로 (blob: · https: 는 그대로) */
+// @jemin6372 @jbkim4040 @gaeul2854
+/** 서버가 준 '/api/v1/files/…' 주소를 API 서버 기준 주소로 바꾼다(blob: · https: 는 그대로). */
 export const fileUrl = (u: string | null | undefined) => (u ? (u.startsWith('/') ? serverRoot() + u : u) : null)
 
-/*
- * 내 사진이 바뀌었다는 신호. 사이드바(useMe) · 구성원 목록이 이 번호를 키에 넣어 다시 그린다.
- * 화면 전체를 다시 부르는 invalidateAll 은 쓰지 않는다 — 프로필 화면이 다시 불러오는 동안 사라졌다 나타나기 때문.
- */
 let meVersion = 0
 const meListeners = new Set<() => void>()
+/** 내 정보가 바뀔 때 부를 구독자를 등록하고 해지 함수를 돌려준다. */
 const subscribeMe = (l: () => void) => {
   meListeners.add(l)
   return () => {
     meListeners.delete(l)
   }
 }
+/** 내 정보 바뀜 신호 번호를 구독해 바뀌면 다시 그리게 한다. */
 const useMeVersion = () => useSyncExternalStore(subscribeMe, () => meVersion)
-/** 목업: 바꾼 사진 (실서버는 아래 meOnce 를 고친다) */
 let mockMyPhoto: string | null = null
+/** 목업 모드에서 바꾼 내 사진 주소를 돌려준다. */
 export const mockMyPhotoUrl = () => mockMyPhoto
 
 /**
- * 내 프로필 사진이 바뀌었을 때 부른다 (올리기 전 미리 보기 · 올린 뒤 주소 · 실패하면 이전 주소).
- * 같은 페이지 안에서 한 번만 부른 내 정보(meOnce)도 고쳐, 사이드바 사진이 곧바로 바뀐다.
+ * 내 프로필 사진이 바뀌었을 때 부른다(미리 보기 · 올린 뒤 주소 · 실패하면 이전 주소).
+ * 한 번만 부른 내 정보와 이름→사진 표도 고쳐 사이드바 사진이 곧바로 바뀐다.
  */
 export function setMyPhoto(url: string | null) {
   mockMyPhoto = url
@@ -39,22 +36,20 @@ export function setMyPhoto(url: string | null) {
   meListeners.forEach((l) => l())
 }
 
-/*
- * 이름 → 사진 표. 작업 · 댓글 · 회의록처럼 이름만 가진 자리의 Avatar 가 여기서 사진을 찾는다.
- * 구성원 목록(재실 + 졸업생)을 한 번 받아 만든다. 같은 이름이 둘 이상이면 누구인지 모르니 사진을 쓰지 않는다(첫 글자).
- * 내 사진이 바뀌면 setMyPhoto 가 표의 내 칸을 고치고 meVersion 신호를 올린다.
- */
+/** 이름 → 사진 표. 이름만 가진 자리(작업 · 댓글 · 회의록)의 Avatar 가 여기서 사진을 찾고, 같은 이름이 둘 이상이면 사진을 쓰지 않는다. */
 type PhotoBook = { mode: string; photos: Map<string, string | null>; myName: string | null }
 let book: PhotoBook | null = null
 let bookLoading: Promise<void> | null = null
 let bookFailedAt = 0
 
+/** 구성원 목록으로 이름 → 사진 표를 만든다(같은 이름이 여럿이면 null). */
 function makeBook(mode: string, list: { name: string; photoUrl?: string | null }[], myName: string | null): PhotoBook {
   const photos = new Map<string, string | null>()
   for (const m of list) photos.set(m.name, photos.has(m.name) ? null : fileUrl(m.photoUrl))
   return { mode, photos, myName }
 }
 
+/** 구성원 목록(재실 + 졸업생)을 한 번 받아 이름 → 사진 표를 채운다. 실패하면 1분 동안 다시 부르지 않는다. */
 function loadBook(mode: string) {
   if (bookLoading || Date.now() - bookFailedAt < 60_000) return
   bookLoading = (async () => {
@@ -69,7 +64,7 @@ function loadBook(mode: string) {
     }
   })()
     .catch(() => {
-      bookFailedAt = Date.now() // 로그인 전 · 권한 없음: 잠시 다시 부르지 않는다 (아바타마다 요청이 쏟아지지 않게)
+      bookFailedAt = Date.now()
     })
     .finally(() => {
       bookLoading = null
@@ -78,7 +73,7 @@ function loadBook(mode: string) {
     })
 }
 
-/** 이 이름의 사진 주소 (없거나 같은 이름이 여럿이면 null). 처음 부를 때 구성원 목록을 한 번 받는다 */
+/** 이 이름의 사진 주소를 돌려준다(없거나 같은 이름이 여럿이면 null). 처음 부를 때 구성원 목록을 받는다. */
 export function usePhotoOf(name: string | undefined): string | null {
   useMeVersion()
   const mode = getDataMode()
@@ -90,7 +85,7 @@ export function usePhotoOf(name: string | undefined): string | null {
   return book.photos.get(name) ?? null
 }
 
-/** MemberSummaryResponse (2-1). phone 은 공개했거나 contact-view · 본인일 때만, 아니면 빠지고 phoneHidden: true */
+/** 구성원 목록 한 줄 응답(2-1). phone 은 공개했거나 볼 권한이 있을 때만 오고, 아니면 phoneHidden 이다. */
 export type MemberListItem = {
   memberId: number
   name: string
@@ -106,13 +101,13 @@ export type MemberListItem = {
   phone?: string | null
   phoneHidden?: boolean
 }
-/** MemberListResponse (2-1). disabled · locked 는 member-manage 만 */
+/** 구성원 목록 응답(2-1). disabled · locked 개수는 member-manage 만 받는다. */
 export type MembersResponse = {
   counts: { active: number; onLeave: number; alumni: number; disabled?: number; locked?: number }
   page: PageResponse<MemberListItem>
 }
 
-/** MeResponse (1-1) */
+/** 내 정보 응답(1-1). */
 export type MeDto = {
   memberId: number
   studentNumber: string
@@ -130,20 +125,20 @@ export type MeDto = {
   photoUrl: string | null
 }
 
-/** GithubAccountResponse (G-3). 연결하지 않았으면 data 가 null */
+/** GitHub 계정 연결 응답(G-3). 연결하지 않았으면 null 이다. */
 type GithubAccount = { memberId: number; githubLogin: string } | null
-/** ProjectListResponse (P-1) — 목록은 page 안에 있다. myRole 은 "보는 사람"의 역할 (MANAGER · MEMBER · NONE) */
+/** 프로젝트 목록 응답(P-1). myRole 은 보는 사람의 역할이다. */
 type ProjectList = {
   categoryCounts: Record<string, number>
   page: PageResponse<{ projectKey: string; name: string; categoryName: string; myRole: string }>
 }
 
+/** 구성원 목록 응답 한 줄을 화면용 구성원으로 바꾼다. */
 const toMember = (x: MemberListItem): Member => ({
   memberId: x.memberId,
   memberNo: x.studentNumber,
   name: x.name,
   memberType: x.memberType,
-  // 화면의 Member 는 재실 · 졸업만 나눈다. 휴학(ON_LEAVE)은 재실 쪽에 둔다
   status: x.status === 'GRADUATED' || x.status === 'LEFT' ? 'GRADUATED' : 'ACTIVE',
   intro: x.intro ?? '',
   email: x.email,
@@ -157,11 +152,11 @@ const toMember = (x: MemberListItem): Member => ({
   projects: [],
 })
 
-/** 내 정보 (1-1) */
+/** 내 정보를 불러온다(1-1). */
 export const fetchMe = () => api<MeDto>('/members/me')
 
-/** 같은 페이지 안에서는 내 정보를 한 번만 부른다 (실패하면 다음에 다시) */
 let meOnce: Promise<MeDto> | null = null
+/** 같은 페이지 안에서는 내 정보를 한 번만 부른다(실패하면 다음에 다시 부른다). */
 const fetchMeOnce = () => {
   if (!meOnce) meOnce = fetchMe().catch((e) => {
     meOnce = null
@@ -170,8 +165,10 @@ const fetchMeOnce = () => {
   return meOnce
 }
 
+/** 구성원 화면 데이터: 재실 + 졸업생 목록과 탭 숫자, 내 ID. */
 export type MemberDirectory = { members: Member[]; activeCount: number; alumniCount: number; meId: number }
 
+/** 그 그룹(재실 · 졸업) 구성원을 모든 페이지 받아 오는 함수를 만든다. */
 const listGroup = (group: 'ACTIVE' | 'ALUMNI') => async () => {
   let counts: MembersResponse['counts'] | undefined
   const items = await fetchAllPages(async (page) => {
@@ -182,7 +179,7 @@ const listGroup = (group: 'ACTIVE' | 'ALUMNI') => async () => {
   return { items, counts: counts! }
 }
 
-/** 구성원 화면: 재실 + 졸업생 목록과 탭 숫자 */
+/** 구성원 화면의 재실 + 졸업생 목록과 탭 숫자를 불러온다. */
 export function useMemberDirectory() {
   const v = useMeVersion()
   return useResource<MemberDirectory>(
@@ -194,7 +191,6 @@ export function useMemberDirectory() {
       meId: ME_ID,
     }),
     async () => {
-      // 휴학(ON_LEAVE)만 따로 받는 group 은 백엔드 검증(MemberListRequest 의 @Pattern: ACTIVE|ALUMNI|ALL)이 막아 받지 않는다
       const [active, alumni, me] = await Promise.all([listGroup('ACTIVE')(), listGroup('ALUMNI')(), fetchMeOnce()])
       return {
         members: [...active.items, ...alumni.items].map(toMember).map((m) => (m.memberId === me.memberId ? { ...m, photoUrl: fileUrl(me.photoUrl) } : m)),
@@ -208,7 +204,7 @@ export function useMemberDirectory() {
 
 const PROJECT_ROLE_NAME: Record<string, string> = { MANAGER: '프로젝트 관리자', MEMBER: '참여자' }
 
-/** 구성원 카드 오른쪽: 참여 프로젝트 · GitHub (목업이면 목업 구성원의 값을 그대로) */
+/** 구성원 카드 오른쪽의 참여 프로젝트 · GitHub 계정을 불러온다(목업이면 목업 구성원 값 그대로). */
 export function useMemberExtras(member: Member | undefined) {
   return useResource<Pick<Member, 'projects' | 'githubLogin'>>(
     ['member-extras', member?.memberId],
@@ -224,8 +220,6 @@ export function useMemberExtras(member: Member | undefined) {
       return {
         projects: projects.page.content.map((p) => ({
           name: p.name,
-          // P-1 의 myRole 은 보는 사람의 역할이라 본인 카드에서만 정확하다.
-          // 다른 구성원의 프로젝트 역할은 백엔드 응답에 없어(ProjectSummaryResponse) "참여" 로만 보여 준다
           role: isMe ? (PROJECT_ROLE_NAME[p.myRole] ?? '참여') : '참여',
           category: p.categoryName,
         })),
@@ -235,11 +229,9 @@ export function useMemberExtras(member: Member | undefined) {
   )
 }
 
-/**
- * 로그인한 나 (사이드바 · 관리 메뉴). 목업이면 목업의 나.
- * roles 가 null 이면 목업이라 역할을 따지지 않는다 (관리 메뉴를 모두 보여 준다).
- */
+/** 로그인한 나(사이드바 · 관리 메뉴용). roles 가 null 이면 목업이라 역할을 따지지 않는다. */
 export type MeBrief = { name: string; memberType: MemberTypeCode; status: MemberStatusCode; loginId: string; roles: string[] | null; photoUrl: string | null }
+/** 로그인한 내 정보를 불러온다. 목업이면 목업의 나를 돌려준다. */
 export function useMe() {
   const v = useMeVersion()
   return useResource<MeBrief | null>(
@@ -255,7 +247,7 @@ export function useMe() {
   )
 }
 
-/** SSO 연동 서비스 이름 (GET /sso/apps?all=true 의 code → name). 모르는 client_id(예: MCP 클라이언트)는 그대로 */
+/** SSO 연동 서비스 이름을 찾는다(client_id → 이름). 모르는 client_id 는 그대로 돌려준다. */
 export async function fetchSsoAppName(clientId: string) {
   const apps = await api<{ code: string; name: string }[]>('/sso/apps', { query: { all: true } })
   return apps.find((a) => a.code === clientId)?.name ?? clientId

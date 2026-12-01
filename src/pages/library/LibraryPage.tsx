@@ -12,7 +12,8 @@ import { LoadMore } from '../../components/ui/LoadMore'
 import { useLoadMore } from '../../api/useLoadMore'
 import s from './LibraryPage.module.css'
 
-/** 'ALL' 또는 공통코드 DOCUMENT_CATEGORY 코드 (실서버는 기본 7개 밖의 코드도 온다) */
+// @jemin6372 @gaeul2854
+/** 자료실 카테고리 탭 값을 나타낸다. 'ALL' 또는 공통코드 DOCUMENT_CATEGORY 코드이고 실서버는 기본 7개 밖의 코드도 보낸다. */
 type Tab = string
 const EMPTY: LibraryData = {
   documents: [],
@@ -26,6 +27,10 @@ const EMPTY: LibraryData = {
   options: { tags: [], projects: [], authors: [], types: [] },
 }
 
+/**
+ * 자료실 목록 화면을 그린다. 카테고리 탭 · 폴더 · 거르기 · 정렬로 자료를 불러와 이어 붙이고 고정 자료 · 질문 · 태그 카드를 곁에 둔다.
+ * 올리기 창에서 자료를 만들면 다시 불러온다. App 라우터가 쓴다.
+ */
 export function LibraryPage() {
   const [tab, setTab] = useState<Tab>('ALL')
   const [tag, setTag] = useState('')
@@ -36,14 +41,10 @@ export function LibraryPage() {
   const [folder, setFolder] = useState('')
   const folders = useFolders(null).data?.folders ?? []
 
-  // 거르기 · 정렬은 서버가 하고(실서버), 화면도 같은 조건으로 한 번 더 거른다(목업 · 고정 자료)
   const libFilter = { category: tab, tag, project, author, fileType, sort, folderId: folder ? Number(folder) : null }
   const lib = useLibrary(libFilter)
-  // 목록 끝에 닿으면 같은 조건의 다음 페이지를 이어 붙인다
   const more = useLoadMore(lib, lib.data?.hasNext, (d) => fetchMoreLibrary(libFilter, d))
-  // 올리기 모달에서 자료를 만들면 다시 불러온다
   useDocumentsChanged(lib.reload)
-  // 다시 불러오는 동안에도 앞의 값으로 탭 · 거르기 칸을 그려 둔다
   const { documents, categories, categoryCounts, pinnedDocs, unresolved, popularTags, options } = lib.data ?? EMPTY
 
   const total = Object.values(categoryCounts).reduce((a, b) => a + b, 0)
@@ -72,7 +73,6 @@ export function LibraryPage() {
           ? b.commentCount - a.commentCount
           : a.title.localeCompare(b.title),
     )
-    // 고정 자료는 맨 위
     return sorted.sort((a, b) => Number(b.pinned) - Number(a.pinned))
   }, [documents, tab, tag, project, author, fileType, sort])
 

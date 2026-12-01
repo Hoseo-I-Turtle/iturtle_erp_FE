@@ -28,11 +28,11 @@ import { DocumentPicker } from './threads/DocumentPicker'
 import s from './ThreadPage.module.css'
 import { useProjectHeader } from '../../api/projects'
 
+// @jemin6372 @gaeul2854
+/** 프로젝트 스레드 화면을 연다. 프로젝트 이름은 실서버 헤더에서, 없으면 주소의 키로 채운다. */
 export function ThreadPage() {
   const { key } = useParams()
-  // 실서버면 GET /projects/{key} (목업이면 mocks) — 목업 프로젝트 이름이 실서버 화면에 섞이지 않게
   const project = useProjectHeader(key).data ?? { projectKey: key ?? '', name: key ?? '' }
-  // 실서버에는 목업에 없는 프로젝트도 있으니 주소의 키를 그대로 쓴다
   const projectKey = key ?? project.projectKey
   const projectName = project.projectKey === projectKey ? project.name : projectKey
   const board = useThreadBoard(projectKey)
@@ -43,31 +43,32 @@ export function ThreadPage() {
   )
 }
 
+/** ThreadView 가 받는 스레드 보드 리소스 · 데이터 · 프로젝트 키와 이름을 묶는다. */
 type ViewProps = { board: Resource<ThreadBoard>; d: ThreadBoard; projectKey: string; projectName: string }
 
+/**
+ * 스레드 글 목록과 고른 글을 그린다. 새 글 쓰기 · 답글 · 고정과 고정 순서 바꾸기 · 고치기 · 지우기 · 연결 문서 바꾸기를 맡는다.
+ * 주소(/threads/{id})로 들어오면 그 글을 고른다.
+ */
 function ThreadView({ board, d, projectKey, projectName }: ViewProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const composing = pathname.endsWith('/threads/new')
-  // /threads/{id} (언급 카드 · 링크로 들어옴) 이면 그 글을 고른다
   const { threadId } = useParams()
   const linkedId = threadId && /^\d+$/.test(threadId) ? Number(threadId) : undefined
   const base = `/projects/${projectKey}/threads`
   const ME = d.meName
 
   const { posts } = d
-  // 목록 끝에 닿으면 다음 페이지를 이어 붙인다 (고정 글만 볼 때는 더 부를 것이 없다)
   const more = useLoadMore(board, d.hasNext, (x) => fetchMoreThreads(projectKey, x))
   const setPosts = (f: (ps: ThreadPostView[]) => ThreadPostView[]) => board.setData((x) => ({ ...x, posts: f(x.posts) }))
   const [selectedId, setSelectedId] = useState(linkedId ?? posts[0]?.postId ?? 0)
-  // 다른 글 링크로 옮겨 오면 그 글을 고른다 (렌더 중 파생 — 이전 주소와 비교)
   const [seenLinkedId, setSeenLinkedId] = useState(linkedId)
   if (linkedId !== seenLinkedId) {
     setSeenLinkedId(linkedId)
     if (linkedId !== undefined) setSelectedId(linkedId)
   }
   const [editingDocs, setEditingDocs] = useState<ThreadPostView | null>(null)
-  // 글 고치기 · 지우기 (ERP-33)
   const [editingPost, setEditingPost] = useState<ThreadPostView | null>(null)
   const [deletingPost, setDeletingPost] = useState<ThreadPostView | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -80,11 +81,9 @@ function ThreadView({ board, d, projectKey, projectName }: ViewProps) {
   const pinned = posts.filter((p) => p.pinnedOrder !== null).sort((a, b) => a.pinnedOrder! - b.pinnedOrder!)
   const all = pinnedOnly ? pinned : posts.filter((p) => p.pinnedOrder === null)
   const selected: ThreadPostView | undefined = posts.find((p) => p.postId === selectedId) ?? posts[0]
-  // 답글은 고른 글마다 따로 불러온다 (목업은 글에 들어 있는 답글)
   const replies = useThreadReplies(selected?.postId, selected?.replies ?? [])
 
   const update = (id: number, f: (p: ThreadPostView) => ThreadPostView) => setPosts((ps) => ps.map((p) => (p.postId === id ? f(p) : p)))
-  /** 저장 실패: 짧게 알리고 서버 내용으로 다시 맞춘다 */
   const fail = (e: unknown) => {
     setError(errorText(e))
     board.reload()
@@ -92,7 +91,6 @@ function ThreadView({ board, d, projectKey, projectName }: ViewProps) {
 
   const togglePin = async (p: ThreadPostView) => {
     const pinning = p.pinnedOrder === null
-    // 실서버: 제목 없는 글은 고정할 때 제목을 붙여야 한다 (H-4, P134). 목업은 그대로 고정한다
     let title: string | undefined
     if (pinning && !p.title) {
       const typed = await whenLive(async () => window.prompt('고정하려면 제목이 필요해요. 제목을 적어 주세요.')?.trim() ?? '')
@@ -138,7 +136,6 @@ function ThreadView({ board, d, projectKey, projectName }: ViewProps) {
     try {
       await whenLive(() => replyToThread(selected.postId, body))
     } catch (e) {
-      // 되돌리고 쓰던 내용은 입력 칸에 돌려놓는다
       setError(errorText(e, '답글을 올리지 못했어요.'))
       setReply(body)
       update(selected.postId, (p) => ({ ...p, replyCount: p.replyCount - 1, replies: p.replies.filter((r) => r !== mine) }))
@@ -279,7 +276,6 @@ function ThreadView({ board, d, projectKey, projectName }: ViewProps) {
           projectKey={projectKey}
           onClose={() => navigate(base)}
           onSubmit={async (title, body, documentIds) => {
-            // 실서버는 만든 글을 받아 넣고, 목업은 그 자리에서 만든다
             const saved = await whenLive(() => createThread(projectKey, title, body, documentIds))
             const post: ThreadPostView = saved ?? {
               postId: Math.max(0, ...posts.map((p) => p.postId)) + 1,

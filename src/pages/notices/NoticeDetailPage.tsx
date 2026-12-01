@@ -10,6 +10,11 @@ import { VoteBox } from './detail/VoteBox'
 import { NoticeWriteButton } from './NoticeWriteModal'
 import s from './NoticeDetailPage.module.css'
 
+// @jemin6372 @gaeul2854
+/**
+ * 공지 상세 화면을 그린다. 주소의 공지를 불러와 본문과 공지 쓰기 버튼을 둔다.
+ * App 라우터가 쓴다.
+ */
 export function NoticeDetailPage() {
   const { id } = useParams()
   const notice = useNoticeDetail(id)
@@ -24,6 +29,7 @@ export function NoticeDetailPage() {
   )
 }
 
+/** 공지 표시(필독 · 고정 · 투표) · 본문 · 첨부 · 투표 · 댓글과 읽음 확인 · 공지 정보 · 다른 공지 카드를 그린다. */
 function NoticeBody({ notice }: { notice: NoticeView }) {
   const others = useOtherNotices(notice.id)
   const read = notice.read

@@ -7,9 +7,11 @@ import s from './MilestoneCreateModal.module.css'
 
 const NAME_MAX = 50
 
+// @jemin6372 @gaeul2854
+/** 마일스톤 만들기 창이 받는 값(프로젝트 키 · 이름 · 닫기)을 정한다. */
 type Props = { projectKey: string; projectName: string; onClose: () => void }
 
-/** 마일스톤 만들기 창 (디자인: 06 Screens · 추가 › Screen · 마일스톤 만들기) */
+/** 마일스톤 만들기 창을 띄우고 넣을 작업 후보를 불러온다. MilestonesPage 가 연다. */
 export function MilestoneCreateModal({ projectKey, projectName, onClose }: Props) {
   const picks = useTaskPicks(projectKey)
   return (
@@ -21,9 +23,9 @@ export function MilestoneCreateModal({ projectKey, projectName, onClose }: Props
   )
 }
 
-/** 서버 오류를 붙일 칸 */
 const SLOT_OF: Record<string, 'name' | 'period' | 'tasks'> = { P030: 'name', P042: 'period', P100: 'tasks', P170: 'tasks' }
 
+/** 마일스톤 이름 · 설명 · 기간 · 넣을 작업을 받아 만들고, 서버 오류는 해당 칸(이름 · 기간 · 작업) 아래에 보여 준다. */
 function MilestoneFormView({ projectKey, picks, onClose }: { projectKey: string; picks: TaskPick[]; onClose: () => void }) {
   const [f, setF] = useState<MilestoneForm>({ name: '', description: '', startOn: null, dueOn: null, taskKeys: [] })
   const [picking, setPicking] = useState(false)

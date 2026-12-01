@@ -40,21 +40,19 @@ const TABS: { to: string; label: string; icon: LucideIcon; action?: string; acti
   { to: 'settings', label: '설정', icon: Settings, subtitle: '설정 · 프로젝트 관리자만 바꿀 수 있어요' },
 ]
 
-/** 프로젝트 안 화면 공통: 제목 + 탭 */
+// @jemin6372 @gaeul2854
+/** 프로젝트 안 화면 공통 틀(프로젝트 제목 + 탭)을 그리고, 작업 만들기 창 등 프로젝트 공용 창을 갖는다. */
 export function ProjectLayout() {
   const { key } = useParams()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  // 실서버면 GET /projects/{key}, 목업이면 mocks 에서 찾는다. 불러오는 동안은 이전 값 또는 목업으로 자리만 채운다.
   const header = useProjectHeader(key)
-  // 키가 바뀐 프로젝트(P150)에 옛 주소로 들어오면 새 키 주소로 옮긴다
   useEffect(() => {
     if (!header.error || !key) return
     checkProjectKey(key)
       .then((r) => r.movedTo && navigate(pathname.replace(`/projects/${key}`, `/projects/${r.movedTo}`) + window.location.search, { replace: true }))
       .catch(() => undefined)
   }, [header.error, key, navigate, pathname])
-  // 작업 만들기 창: 머리 버튼과 보드 열의 + 가 연다 (openTaskCreate)
   const [creating, setCreating] = useState<TaskCreateOpen | null>(null)
   useTaskCreateRequests(useCallback((d: TaskCreateOpen) => setCreating(d), []))
   const p = header.data ?? findProject(key)
@@ -62,7 +60,6 @@ export function ProjectLayout() {
   const base = `/projects/${key ?? p.projectKey}`
   const sub = pathname.slice(base.length + 1).split('/')[0]
   const tab = TABS.find((t) => t.to === sub) ?? TABS[0]
-  // 작업 상세 (tasks/DEFME-44) 는 탭 없이 보여 준다
   const isTaskDetail = sub === 'tasks' && pathname.split('/').length > 4
 
   const subtitle = [

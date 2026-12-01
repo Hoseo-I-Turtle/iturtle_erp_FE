@@ -6,6 +6,8 @@ import { KIND_META, LAYER_META, type CalEvent, type EventLayer } from '../../../
 import { EventRow } from './EventRow'
 import s from '../CalendarPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** 보기 카드가 받는 값이다. 일정 층별 켜짐 · 내 참석 일정만 여부 · 저장 오류와 바꾸기 콜백을 담는다. */
 type LayerProps = {
   layers: Record<EventLayer, boolean>
   onlyMine: boolean
@@ -13,7 +15,10 @@ type LayerProps = {
   onChange: (layers: Record<EventLayer, boolean>, onlyMine: boolean) => void
 }
 
-/** 보기: 일정 층 켜고 끄기 · 내가 참석자인 공용 일정만 */
+/**
+ * 일정 층을 켜고 끄거나 내가 참석자인 공용 일정만 보게 하는 보기 카드를 그린다.
+ * 캘린더 화면(CalendarPage)이 쓴다.
+ */
 export function LayerFilterCard({ layers, onlyMine, saveError, onChange }: LayerProps) {
   return (
     <Card className={s.side}>
@@ -45,7 +50,10 @@ export function LayerFilterCard({ layers, onlyMine, saveError, onChange }: Layer
   )
 }
 
-/** 일정 종류 색 설명 */
+/**
+ * 일정 종류별 색 설명 카드를 그린다.
+ * 캘린더 화면(CalendarPage)이 쓴다.
+ */
 export function KindLegendCard() {
   return (
     <Card>
@@ -62,7 +70,10 @@ export function KindLegendCard() {
   )
 }
 
-/** 고른 날의 일정 · 회의록 만들기 */
+/**
+ * 고른 날의 일정 목록과 이 날 일정 추가 버튼을 보여 준다. 회의록 만들기 버튼은 아직 아무 데도 연결되지 않았다.
+ * 캘린더 화면(CalendarPage)이 쓴다.
+ */
 export function SelectedDayCard({ selected, selectedEvents }: { selected: Date; selectedEvents: CalEvent[] }) {
   return (
     <Card className={s.selectedDay}>
@@ -74,7 +85,6 @@ export function SelectedDayCard({ selected, selectedEvents }: { selected: Date; 
       <Button variant="tint" icon={CalendarPlus} className={s.minutesBtn} onClick={() => openEventEditor({ date: ymd(selected) })}>
         이 날 일정 추가
       </Button>
-      {/* 백엔드 POST /meeting-minutes 는 projectKey 없이 연구실 회의록도 받지만(참석자 목록은 필수) 이 앱에 연구실 회의록 화면 경로가 없어 아직 연결하지 않음 */}
       <Button variant="tint" icon={ClipboardList} className={s.minutesBtn}>
         이 날 회의록 만들기
       </Button>

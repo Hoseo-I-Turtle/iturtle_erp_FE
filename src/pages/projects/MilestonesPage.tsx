@@ -16,12 +16,15 @@ import { MilestoneCreateModal } from './MilestoneCreateModal'
 import { MilestoneEditModal } from './MilestoneEditModal'
 import s from './MilestonesPage.module.css'
 
-/** 프로젝트 › 마일스톤 탭: 목록 + 만들기 (머리의 '마일스톤 만들기' 버튼은 openMilestoneCreate 로 창을 연다) */
+// @jemin6372
+/**
+ * 프로젝트 마일스톤 탭에서 목록과 만들기 창을 그린다. ?new=1 이나 openMilestoneCreate 요청이 오면 만들기 창을 연다.
+ * App 라우터가 쓴다.
+ */
 export function MilestonesPage() {
   const { key } = useParams()
   const list = useMilestones(key)
   const header = useProjectHeader(key)
-  // 머리의 '새로 만들기' 메뉴는 ?new=1 로 보낸다: 만들기 창을 연 채로 시작하고 주소에서 new 를 지운다
   const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState(() => params.get('new') === '1')
   useMilestoneCreateRequests(useCallback(() => setCreating(true), []))
@@ -51,10 +54,14 @@ export function MilestonesPage() {
 }
 
 const DAY = 86_400_000
+/** 오늘 날짜(KST)를 'YYYY-MM-DD' 로 돌려준다. */
 const todayKst = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
+/** 'YYYY-MM-DD' 를 'YYYY.MM.DD' 로 바꾸고, 없으면 빈 글을 돌려준다. */
 const dot = (d: string | null) => (d ? d.replace(/-/g, '.') : '')
+/** 오늘(KST)부터 기한까지 남은 날 수를 돌려준다. */
 const daysLeft = (due: string) => Math.round((Date.parse(due) - Date.parse(todayKst())) / DAY)
 
+/** 열린 · 닫힌 마일스톤 수와 목록을 그리고, 관리할 수 있으면 고치기 창을 연다. */
 function MilestoneListView({ d, projectKey, onSaved }: { d: MilestoneList; projectKey: string; onSaved: (m: MilestoneRow) => void }) {
   const [editing, setEditing] = useState<MilestoneRow | null>(null)
   const open = d.rows.filter((m) => !m.closed)
@@ -101,6 +108,7 @@ function MilestoneListView({ d, projectKey, onSaved }: { d: MilestoneList; proje
   )
 }
 
+/** 마일스톤 한 줄(기간 · D-day · 진행률 · 남은 작업)을 그리고 기한 지남 · 2주 안 기한인데 절반 미만이면 표시한다. */
 function MilestoneItem({ m, projectKey, onEdit }: { m: MilestoneRow; projectKey: string; onEdit?: () => void }) {
   const ratio = m.total ? m.done / m.total : 0
   const left = m.dueOn ? daysLeft(m.dueOn) : null

@@ -4,6 +4,8 @@ import { STATUS_LABEL, type SignupTab } from './status'
 import { StateBadge } from '../StateBadge'
 import a from '../admin.module.css'
 
+// @jemin6372
+/** 신청서 목록이 받는 값이다. */
 type Props = {
   tab: SignupTab
   onTab: (t: SignupTab) => void
@@ -13,7 +15,10 @@ type Props = {
   onChoose: (r: SignupRequest) => void
 }
 
-/** 왼쪽: 상태 탭 · 신청서 목록 */
+/**
+ * 왼쪽에 상태 탭과 그 탭의 가입 신청서 목록을 그린다.
+ * 가입 신청 화면(SignupsPage)이 쓴다.
+ */
 export function SignupList({ tab, onTab, count, list, selectedId, onChoose }: Props) {
   return (
     <Card>

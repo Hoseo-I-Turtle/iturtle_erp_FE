@@ -7,17 +7,20 @@ import s from './MilestoneEditModal.module.css'
 
 const NAME_MAX = 50
 
+// @jemin6372
+/** 마일스톤 고치기 창이 받는 값(마일스톤 · 남은 작업을 옮길 다른 열린 마일스톤 · 목업에서 바로 반영할 콜백)을 정한다. */
 type Props = {
   projectKey: string
   milestone: MilestoneRow
-  /** 남은 작업을 옮길 수 있는 다른 열린 마일스톤 */
   others: MilestoneRow[]
   onClose: () => void
-  /** 목업: 화면에서 바로 바꾼다 */
   onSaved: (m: MilestoneRow) => void
 }
 
-/** 마일스톤 고치기 · 닫기 · 다시 열기 (P-30, ERP-12). 닫을 때 남은 작업은 다른 마일스톤으로 옮기거나 마일스톤에서 뺀다 (P038) */
+/**
+ * 마일스톤을 고치고 닫거나 다시 여는 창을 그린다. 닫을 때 남은 작업은 다른 마일스톤으로 옮기거나 마일스톤에서 뺀다.
+ * MilestonesPage 가 관리자에게만 연다.
+ */
 export function MilestoneEditModal({ projectKey, milestone: m, others, onClose, onSaved }: Props) {
   const [name, setName] = useState(m.name)
   const [description, setDescription] = useState(m.description)

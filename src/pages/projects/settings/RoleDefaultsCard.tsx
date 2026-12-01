@@ -5,14 +5,16 @@ import type { AccessState, CustomRole, JenkinsLevel, VaultLevel } from '../../..
 import { JENKINS, opts, VAULT } from './levels'
 import s from '../ProjectSettingsPage.module.css'
 
+// @jemin6372
+/** 서비스 권한 상태에서 역할별 수준 부분만 가리키는 타입이다. */
 type Roles = AccessState['roles']
 const NAME_MAX = 20
 const MAX_ROLES = 20
 
+/** 역할별 수준 카드가 받는 기본 역할 수준 · 프로젝트 역할 목록과 그 만들기 · 고치기 · 지우기 동작이다. */
 type Props = {
   roles: Roles
   onChange: <R extends keyof Roles>(role: R, level: Roles[R]) => void
-  /** 프로젝트 역할 (ERP-27): 바꾸면 바로 저장한다 (P-17a ~ c) */
   customRoles: CustomRole[]
   onCreate: (name: string, vault: VaultLevel, jenkins: JenkinsLevel) => Promise<boolean>
   onUpdate: (roleId: number, patch: { name?: string; vault?: VaultLevel; jenkins?: JenkinsLevel }) => void
@@ -22,8 +24,8 @@ type Props = {
 }
 
 /**
- * 역할별 수준. PM · 참여자(기본 역할)는 아래 "저장"으로, 프로젝트 역할은 바꾸는 즉시 저장한다.
- * 프로젝트 역할은 참여자와 같은 권한에 Vault · Jenkins 수준만 다르다 (설정 › 참여자에서 사람마다 고름).
+ * PM · 참여자 기본 역할의 Vault · Jenkins 수준(저장 버튼으로 반영)과 프로젝트 역할(바꾸는 즉시 저장)을 고르게 한다.
+ * 프로젝트 설정 화면의 서비스 권한 구역이 쓴다.
  */
 export function RoleDefaultsCard({ roles, onChange, customRoles, onCreate, onUpdate, onDelete, busy, error }: Props) {
   const [name, setName] = useState('')

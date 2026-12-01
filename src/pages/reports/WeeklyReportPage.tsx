@@ -27,10 +27,13 @@ import { LastWeekCommentCard, SubmissionSummaryCard } from './weekly/SideCards'
 import { MemberReportList, SubmissionStatusList } from './weekly/SubmissionLists'
 import s from './WeeklyReportPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** 주간 보고 화면의 탭(내 보고 · 제출 현황 · 구성원별 보고)이다. */
 type Tab = 'mine' | 'status' | 'members'
 
 /**
- * 주간 보고 (PRJ-4). 2026-11-20 부터 한 사람 한 장 안에 진행 중 프로젝트마다 칸(한 일 · 계획 · 이슈) + 공통 메모.
+ * 주간 보고 화면으로, 한 사람 한 장 안에 진행 중 프로젝트마다 칸(한 일 · 계획 · 이슈)과 공통 메모를 쓰고 낸다.
+ * 제출 현황과 구성원별 보고 탭도 함께 둔다. 라우터가 연다.
  */
 export function WeeklyReportPage() {
   const [weeks] = useState(reportWeeks)
@@ -40,7 +43,6 @@ export function WeeklyReportPage() {
   const [error, setError] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const refreshTimer = useRef<number | undefined>(undefined)
-  // 이 화면에서 "작업 넣기"로 되돌린 작업 (주마다). 저장 때 excluded: false 로 보내 서버에 남은 '뺌'을 푼다
   const restored = useRef(new Map<string, Set<string>>())
 
   const week = weeks[weekIdx]
@@ -53,7 +55,6 @@ export function WeeklyReportPage() {
   const gh = useGithubActivity(week.weekStartOn, mine.data?.meId)
   const github = gh.loading || gh.error ? undefined : gh.data
 
-  /** 내 보고를 바꾼다 (목업은 주를 옮겨도 남게 기억) */
   const setMine = (f: (r: MyWeekReport) => MyWeekReport) =>
     mine.setData((r) => {
       const next = f(r)
@@ -61,7 +62,6 @@ export function WeeklyReportPage() {
       return next
     })
 
-  // 입력이 멈추면 1초 뒤 자동 저장 (WR-3). 목업은 상태만 바꾼다
   const scheduleSave = (report: MyWeekReport) => {
     setSaveState('saving')
     window.clearTimeout(timer.current)
@@ -70,7 +70,6 @@ export function WeeklyReportPage() {
     timer.current = window.setTimeout(async () => {
       try {
         const saved = await whenLive(() => saveMyReport(weekStartOn, report, report.excludedKeys, includedKeys))
-        // 서버가 칸을 진행 프로젝트에 맞춰 바꿨을 수 있어 칸 모양(있고 없음 · detached)은 받고, 쓰는 중인 글은 화면 것을 둔다
         if (saved)
           mine.setData((r) => ({
             ...r,
@@ -99,7 +98,6 @@ export function WeeklyReportPage() {
       sections: r.sections.map((x) => (x.projectKey === projectKey ? { ...x, fields: { ...x.fields, [key]: v } } : x)),
     }))
   const editNote = (v: string) => update((r) => ({ ...r, note: v }))
-  /** 지난 주 칸마다 계획을 이번 주 같은 프로젝트 칸의 한 일로 (칸별 복사) */
   const copyLastWeek = () => {
     const copy = last.data?.copy
     if (!copy) return
@@ -120,7 +118,6 @@ export function WeeklyReportPage() {
       }
     })
   }
-  /** 뺀 작업을 다시 넣는다. 서버는 자동 채우기 대상(그 주에 완료 · 진행한 내 작업)만 받아서(P238) 뺀 작업만 되돌릴 수 있다 */
   const restoreTask = (key: string) => {
     const set = restored.current.get(week.weekStartOn) ?? new Set<string>()
     set.add(key)
@@ -156,7 +153,6 @@ export function WeeklyReportPage() {
     try {
       const res = await whenLive(() => refreshGithubActivity())
       g.setData((x) => ({ ...x, fetchedAgo: res?.lastFetchedAt ? ago(res.lastFetchedAt) : '방금' }))
-      // 새로 훑는 작업은 따로 돈다. 1분쯤 뒤 숫자를 다시 받는다 (WR-7)
       if (res) {
         window.clearTimeout(refreshTimer.current)
         refreshTimer.current = window.setTimeout(g.reload, 60000)
@@ -259,7 +255,6 @@ export function WeeklyReportPage() {
                       </Loadable>
                     </>
                   ) : (
-                    // 지난 주: 칸마다 그 주 작업 · GitHub 활동까지 읽기만 (ERP-39)
                     <>
                       {r.sections.map((x) => (
                         <SectionCard key={x.projectKey} section={x} report={r} github={github} editable={false} readOnly />

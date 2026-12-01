@@ -1,8 +1,3 @@
-// 관리 화면 · 내 프로필 API
-// - docs/api/10-member.md (구성원 관리 · 프리셋 · 가입 신청 · 권한 신청 · 졸업 처리 · 내 정보)
-// - docs/api/30-project.md P-9a (인수인계 확인), 50-infra.md (감사 로그 · GitHub)
-// - docs/api/20-communication.md NT-4 · 5 (알림 설정), 40-document-file.md F-1 · 2 (사진 올리기)
-// 응답을 화면이 쓰는 mocks/admin.ts · adminOps.ts 의 모양으로 바꾼다.
 import { api, ApiError, serverRoot } from './client'
 import { ago, dotDate, fetchEveryPage, type MemberRef, type PageResponse } from './types'
 import { useResource } from './useResource'
@@ -37,17 +32,10 @@ import {
   type RoleRequest,
 } from '../mocks/adminOps'
 
-/* ---------- 공통 ---------- */
-
+// @jemin6372 @jbkim4040 @gaeul2854
+/** 데이터 모드가 실서버(live)면 true 를 돌려준다. */
 export const isLive = () => getDataMode() === 'live'
 
-/**
- * 관리 탭별로 백엔드가 요구하는 역할 (@PreAuthorize). 하나라도 있으면 그 탭을 쓸 수 있다.
- * - members: 목록은 누구나 보지만 관리 칸 · 계정 조치는 member-manage, 역할 저장 · 프리셋 적용은 role-manage
- * - role-requests: 연구실 역할 신청은 role-manage, 프로젝트 신청은 그 프로젝트 관리자 (REVIEW 범위가 없으면 403)
- * - codes: 공통코드는 code-manage, SSO_APP 의 client secret 발급은 sso-admin
- * 메뉴를 숨기는 곳(관리 탭 · 사이드바)이 1-1 의 roles 와 맞춰 쓴다.
- */
 export const ADMIN_TAB_AUTHORITIES: Record<string, string[]> = {
   members: ['member-manage', 'role-manage'],
   presets: ['role-manage'],
@@ -58,23 +46,27 @@ export const ADMIN_TAB_AUTHORITIES: Record<string, string[]> = {
   github: ['github-manage'],
   cloudflare: ['member-manage'],
 }
-/** 내 역할(1-1 roles)로 볼 수 있는 관리 탭인지. 프로젝트 관리자의 권한 신청 검토는 역할로 알 수 없어 따로 본다 */
+/**
+ * 내 역할(1-1 roles)이 그 관리 탭에 필요한 역할(백엔드 @PreAuthorize 와 같음) 중 하나라도 가지면 true 를 돌려준다.
+ * 관리 탭 · 사이드바가 메뉴를 숨길 때 쓰며, 프로젝트 관리자의 권한 신청 검토는 역할로 알 수 없어 따로 본다.
+ */
 export const canSeeAdminTab = (tab: string, myRoles: readonly string[]) =>
   (ADMIN_TAB_AUTHORITIES[tab] ?? []).some((r) => myRoles.includes(r))
 
-/** 실패 메시지: 서버가 준 문구가 있으면 그대로 */
+/** 서버가 준 ApiError 문구가 있으면 그대로, 아니면 기본 실패 문구를 돌려준다. */
 export const errorText = (e: unknown, fallback = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.') =>
   e instanceof ApiError ? e.message : fallback
 
+/** 화면에 보이는 구성원 구분 이름(교수 · 학생 · 인턴). */
 type TypeLabel = AdminMember['memberType']
 const TYPE_LABEL = MEMBER_TYPE_NAME as Record<MemberType, TypeLabel>
 const TYPE_CODE: Record<TypeLabel, MemberType> = { 교수: 'PROFESSOR', 학생: 'STUDENT', 인턴: 'INTERN' }
+/** 화면 구분 이름을 백엔드 MemberType 코드로 바꾼다. */
 export const typeCode = (label: TypeLabel) => TYPE_CODE[label]
 
 const LEVEL_NAME: Record<string, string> = { NONE: '없음', READ: '읽기', WRITE: '쓰기', BUILD: '빌드' }
 const SERVICE_NAME: Record<string, string> = { VAULT: 'Vault', JENKINS: 'Jenkins' }
 
-// 서버 시각(UTC) → 연구실 시각(Asia/Seoul) 조각
 const KST = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
   year: 'numeric',
@@ -85,39 +77,43 @@ const KST = new Intl.DateTimeFormat('ko-KR', {
   hourCycle: 'h23',
   weekday: 'short',
 })
+/** 날짜를 서울 시각 기준 연 · 월 · 일 · 시 · 분 · 요일 조각으로 나눠 돌려준다. */
 function kst(d: Date) {
   const p: Record<string, string> = {}
   for (const x of KST.formatToParts(d)) p[x.type] = x.value
   return p
 }
-/** '11/17 10:42' */
+/** ISO 시각을 서울 기준 '11/17 10:42' 로 바꾼다. */
 const kstShort = (iso: string) => {
   const p = kst(new Date(iso))
   return `${p.month}/${p.day} ${p.hour}:${p.minute}`
 }
-/** '11/17(월) 08:40' */
+/** ISO 시각을 서울 기준 '11/17(월) 08:40' 으로 바꾼다. */
 const kstWithDay = (iso: string) => {
   const p = kst(new Date(iso))
   return `${p.month}/${p.day}(${p.weekday}) ${p.hour}:${p.minute}`
 }
+/** ISO 시각을 서울 기준 '10:42' 로 바꾼다. */
 const kstTime = (iso: string) => {
   const p = kst(new Date(iso))
   return `${p.hour}:${p.minute}`
 }
-/** 오늘 (KST) '2026-11-19' */
+/** 서울 기준 오늘 날짜를 '2026-11-19' 모양으로 돌려준다. */
 export const todayKst = () => {
   const p = kst(new Date())
   return `${p.year}-${p.month}-${p.day}`
 }
+/** ISO 시각이 서울 기준 오늘(같은 날짜이고 24시간 안)인지 본다. */
 const isTodayKst = (iso: string) => kst(new Date(iso)).day === kst(new Date()).day && Date.now() - new Date(iso).getTime() < 86400000
-/** 'YYYY-MM-DD' 에서 n 일 뺀 날짜 */
+/** 'YYYY-MM-DD' 에서 n 일 앞 날짜를 같은 모양으로 돌려준다. */
 const minusDays = (day: string, n: number) => new Date(new Date(`${day}T00:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10)
-/** '2026-11-24' → '11/24' */
+/** '2026-11-24' 를 '11/24' 로 줄인다. */
 const md = (day: string) => day.slice(5).replace('-', '/')
 
-/** 서버가 준 '/api/v1/files/…' 주소를 API 서버 기준으로 */
+/** 서버가 준 '/api/v1/files/…' 같은 상대 주소를 API 서버 루트 기준 주소로 바꾼다. 비었으면 null. */
 export const resolveUrl = (u: string | null | undefined) => (u ? (u.startsWith('/') ? serverRoot() + u : u) : null)
 
+/** Blob 을 임시 링크로 만들어 브라우저가 그 이름으로 내려받게 한다. */
 function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const el = document.createElement('a')
@@ -127,15 +123,18 @@ function saveBlob(blob: Blob, name: string) {
   URL.revokeObjectURL(url)
 }
 
-/* ---------- 역할 · 프리셋 (10-member 4-1, 5-1) ---------- */
-
+/** 백엔드가 주는 역할 요약(코드 · 이름 · 분류). */
 type RoleRef = { code: string; name: string; category: RoleGroup }
+/** 역할 목록(4-1) 한 줄. 설명과 신청 가능 여부가 붙는다. */
 type RoleDto = RoleRef & { description: string | null; requestable: boolean }
+/** 구성원이 가진 역할 한 줄. 어디서 받았는지(직접 · 프리셋 · 신청)와 만료 시각이 붙는다. */
 type MemberRole = RoleRef & { source: 'DIRECT' | 'PRESET' | 'REQUEST'; presetId: number | null; expiresAt: string | null }
 
+/** 역할 목록(GET /members/roles)을 받아 화면 Role 모양으로 바꾼다. */
 const fetchRoles = async (): Promise<Role[]> =>
   (await api<RoleDto[]>('/members/roles')).map((r) => ({ code: r.code, desc: r.description ?? r.name, group: r.category }))
 
+/** 권한 프리셋 응답(5-1). 적용한 구성원은 수만 온다. */
 type PresetDto = {
   presetId: number
   name: string
@@ -145,9 +144,13 @@ type PresetDto = {
   roles: RoleRef[]
   appliedMemberCount: number
 }
-/** 목업 Preset + 적용한 구성원 수 (실서버는 이름 목록 대신 숫자만 준다) */
+/**
+ * 목업 Preset 에 적용한 구성원 수를 더한 프리셋 화면 모양. 실서버는 이름 목록 대신 숫자만 준다.
+ * 관리 · 권한 프리셋 화면(PresetsPage · PresetList)과 구성원 추가가 쓴다.
+ */
 export type PresetView = Preset & { appliedCount: number }
 
+/** 프리셋 응답을 화면 PresetView 로 바꾼다. 적용한 구성원 이름은 비우고 수만 담는다. */
 const toPreset = (p: PresetDto): PresetView => ({
   id: String(p.presetId),
   name: p.name,
@@ -158,14 +161,15 @@ const toPreset = (p: PresetDto): PresetView => ({
   active: p.enabled,
   appliedCount: p.appliedMemberCount,
 })
+/** 목업 프리셋에 적용한 구성원 수를 붙여 PresetView 목록으로 만든다. */
 const mockPresetViews = (): PresetView[] => mockPresets.map((p) => ({ ...p, appliedCount: p.applied.length }))
+/** 프리셋 목록(5-1)을 받아 PresetView 로 바꾼다. includeDisabled 면 사용 안 하는 프리셋도 받는다. */
 const fetchPresets = async (includeDisabled: boolean) =>
   (await api<PresetDto[]>('/role-presets', { query: { includeDisabled } })).map(toPreset)
 
-/* ---------- 관리 · 구성원 (10-member 2-1, 2-2, 3-3~3-6) ---------- */
-
-/** 백엔드 MemberStatus (휴학 ON_LEAVE 포함. types.ts 의 MemberRef 에는 아직 없다) */
+/** 백엔드 MemberStatus. 휴학(ON_LEAVE)을 포함하며 types.ts 의 MemberRef 에는 아직 없다. */
 type MemberStatus = 'ACTIVE' | 'ON_LEAVE' | 'GRADUATED' | 'LEFT'
+/** 구성원 목록(2-1) 한 줄. 계정 상태 · 로그인 기록 · 역할 수 · 적용 프리셋이 붙는다. */
 type MemberListItem = Omit<MemberRef, 'status'> & {
   status: MemberStatus
   studentNumber: string
@@ -180,17 +184,19 @@ type MemberListItem = Omit<MemberRef, 'status'> & {
   roleCount?: number
   appliedPresets?: { presetId: number; name: string }[]
 }
+/** 구성원 목록 응답. 묶음별 수와 한 페이지가 오며, disabled · locked 수는 member-manage 일 때만 온다. */
 type MembersResponse = {
-  // disabled · locked 는 member-manage 일 때만 온다
   counts: { active: number; onLeave: number; alumni: number; disabled?: number; locked?: number }
   page: PageResponse<MemberListItem>
 }
+/** 구성원 상세(2-2) 응답. 역할 · 프리셋 적용 기록 · 잠금 · 비밀번호 변경 필요 여부가 붙는다. */
 type MemberDetailDto = MemberListItem & {
   lockedUntil?: string | null
   passwordChangeRequired?: boolean
   roles?: MemberRole[]
   presetApplications?: { preset: { presetId: number; name: string }; appliedAt: string; appliedBy: string }[]
 }
+/** 구성원의 GitHub 연결과 조직 상태(G-3). 연결 안 했으면 null 이다. */
 type GithubAccountDto = {
   memberId: number
   githubUserId: number
@@ -201,19 +207,22 @@ type GithubAccountDto = {
   orgError?: string | null
 } | null
 
+/** enabled · locked 값으로 계정 상태(비활성 · 잠김 · 정상)를 정한다. */
 const accountState = (x: { enabled?: boolean; locked?: boolean }): AdminMember['state'] =>
   x.enabled === false ? 'DISABLED' : x.locked ? 'LOCKED' : 'ACTIVE'
 
-/** 목업 AdminMember + 역할 수 (목록 응답에는 역할 코드 없이 숫자만 온다) + 휴학 */
+/**
+ * 관리 · 구성원 표 한 줄. 목업 AdminMember 에 역할 수(목록 응답에는 코드 없이 숫자만 온다) · 휴학 여부 ·
+ * Cloudflare 가입 이메일과 그 없음 표시(ERP-35 · 37)를 더했다. AdminMembersPage · MemberTable · MemberDetailCard 가 쓴다.
+ */
 export type AdminRow = AdminMember & {
   roleCount: number
   onLeave?: boolean
-  /** Cloudflare 가입 이메일 (ERP-35 · 37) */
   email?: string | null
-  /** Cloudflare 가입 이메일이 없음 (ERP-35) */
   noEmail?: boolean
 }
 
+/** 구성원 목록 한 줄을 관리 표 한 줄로 바꾼다. 졸업 · 퇴실(ALUMNI)은 졸업생, 휴학은 재실 탭에 두고 따로 표시한다. */
 const toAdminRow = (x: MemberListItem): AdminRow => ({
   memberId: x.memberId,
   name: x.name,
@@ -221,7 +230,6 @@ const toAdminRow = (x: MemberListItem): AdminRow => ({
   memberNo: x.studentNumber,
   memberType: TYPE_LABEL[x.memberType],
   state: accountState(x),
-  // 졸업생 탭 = 백엔드 group=ALUMNI (GRADUATED · LEFT). 휴학(ON_LEAVE)은 재실 탭에 두고 따로 표시한다
   graduated: x.status === 'GRADUATED' || x.status === 'LEFT',
   onLeave: x.status === 'ON_LEAVE',
   email: x.email ?? null,
@@ -233,20 +241,23 @@ const toAdminRow = (x: MemberListItem): AdminRow => ({
   failCount: x.failedLoginCount ?? 0,
 })
 
+/** 프리셋 고르기 칸의 선택지(id · 이름 · 역할 코드). */
 export type PresetOption = { id: string; name: string; roles: string[] }
+/** 관리 · 구성원 화면 데이터: 재실 + 졸업생 전체, 졸업생 수, 역할 · 프리셋 목록. */
 export type AdminMembersData = { members: AdminRow[]; graduatedTotal: number; roles: Role[]; presets: PresetOption[] }
 
-/** 관리 · 구성원: 재실 + 졸업생 전체와 역할 · 프리셋 목록. 필터 · 검색은 화면이 거른다 */
+/**
+ * 관리 · 구성원 화면의 구성원 전체(한 번에 100명씩 페이지를 끝까지 돌며 재실 + 졸업생)와 역할 · 프리셋 목록을 불러온다.
+ * 필터 · 검색은 화면이 거르고, 프리셋을 볼 권한이 없으면 프리셋 목록만 비운다.
+ */
 export function useAdminMembers() {
   return useResource<AdminMembersData>(
     'admin-members',
     () => ({ members: adminMembers.map((m) => ({ ...m, roleCount: m.roles.length })), graduatedTotal: 24, roles: ROLES, presets: mockPresets }),
     async () => {
-      // 한 번에 최대 100명 (README 1.3). 관리 표는 전체를 놓고 거르므로 페이지를 끝까지 돌며 재실 + 졸업생을 모두 받는다
       const [{ first: res, content: rows }, roles, presets] = await Promise.all([
         fetchEveryPage((page) => api<MembersResponse>('/members', { query: { group: 'ALL', page, size: 100 } }), (r) => r.page),
         fetchRoles(),
-        // 5-1 은 role-manage · member-manage 만. 권한이 없으면 프리셋 고르기 칸만 비운다
         fetchPresets(false).catch((): PresetView[] => []),
       ])
       return { members: rows.map(toAdminRow), graduatedTotal: res.counts.alumni, roles, presets }
@@ -254,11 +265,12 @@ export function useAdminMembers() {
   )
 }
 
+/** 고른 구성원의 역할 · 프리셋 · 계정 상태 · GitHub 를 담은 관리 상세 카드 데이터. */
 export type AdminDetail = Pick<AdminMember, 'roles' | 'presets' | 'state' | 'failCount' | 'tempPassword' | 'github'> & {
   presetIds: number[]
 }
 
-/** 고른 구성원의 역할 · 프리셋 · GitHub (목업이면 목록 값 그대로) */
+/** 고른 구성원의 역할 · 적용 프리셋(중복 기록은 하나로) · 계정 상태 · GitHub 를 불러온다. 목업이면 목록 값 그대로다. */
 export function useAdminMemberDetail(row: AdminRow | undefined) {
   return useResource<AdminDetail>(
     ['admin-member', row?.memberId],
@@ -277,7 +289,6 @@ export function useAdminMemberDetail(row: AdminRow | undefined) {
         api<MemberDetailDto>(`/members/${row.memberId}`),
         api<GithubAccountDto>(`/github/accounts/${row.memberId}`).catch(() => null),
       ])
-      // presetApplications 는 적용 기록이라 같은 프리셋이 여러 번 나올 수 있다
       const history = d.presetApplications?.map((p) => p.preset) ?? d.appliedPresets ?? []
       const applied = history.filter((p, i) => history.findIndex((x) => x.presetId === p.presetId) === i)
       return {
@@ -293,13 +304,13 @@ export function useAdminMemberDetail(row: AdminRow | undefined) {
   )
 }
 
-/** 3-4 역할 저장 → 저장 뒤 역할 코드 */
+/** 구성원 역할을 통째로 저장하고(3-4) 저장 뒤 역할 코드를 돌려준다. */
 export const saveMemberRoles = (memberId: number, roleCodes: string[]) =>
   api<{ roles: MemberRole[] }>(`/members/${memberId}/roles`, { method: 'PUT', body: { roleCodes } }).then((r) => r.roles.map((x) => x.code))
 
 /**
- * 3-5 프리셋 적용 (role-manage). 역할을 프리셋의 역할로 덮어쓴다 — 프리셋에 없는 역할은 빠진다 (ERP-51).
- * 같은 프리셋을 다시 적용해도 된다 (빠진 역할 채우기). → 더한 역할 · 저장 뒤 역할 코드
+ * 프리셋을 적용해(3-5, role-manage) 역할을 프리셋의 역할로 덮어쓴다. 프리셋에 없는 역할은 빠진다(ERP-51).
+ * 같은 프리셋을 다시 적용해 빠진 역할을 채울 수 있고, 더한 역할과 저장 뒤 역할 코드를 돌려준다.
  */
 export const applyPreset = (memberId: number, presetId: number) =>
   api<{ addedRoleCodes?: string[]; roles: MemberRole[] }>(`/members/${memberId}/preset-applications`, {
@@ -307,22 +318,21 @@ export const applyPreset = (memberId: number, presetId: number) =>
     body: { presetId },
   }).then((r) => ({ added: r.addedRoleCodes ?? [], roles: r.roles.map((x) => x.code) }))
 
-/** 3-3 구성원 정보 바꾸기 (구분). 권한은 그대로 (applyDefaultPreset 을 보내지 않는다) */
+/** 구성원 정보(구분 · 이메일)를 바꾼다(3-3). applyDefaultPreset 을 보내지 않아 권한은 그대로다. */
 export const patchMember = (memberId: number, body: { memberType?: MemberType; email?: string }) =>
   api<MemberDetailDto>(`/members/${memberId}`, { method: 'PATCH', body })
 
-/** 3-6 계정 조치 */
+/** 계정을 비활성화 · 다시 활성화 · 잠금 해제한다(3-6). */
 export const accountAction = (memberId: number, action: 'disable' | 'enable' | 'unlock') =>
   api<null>(`/members/${memberId}/${action}`, { method: 'POST' })
 
-/** 3-6 임시 비밀번호 재발급 → 한 번만 보이는 값 */
+/** 임시 비밀번호를 다시 발급하고(3-6) 한 번만 보이는 값을 돌려준다. */
 export const resetPassword = (memberId: number) =>
   api<{ memberId: number; loginId: string; temporaryPassword: string }>(`/members/${memberId}/reset-password`, { method: 'POST' }).then(
     (r) => r.temporaryPassword,
   )
 
-/* ---------- 졸업 · 퇴실 처리 (10-member 6-1, 6-2 / 30-project P-9a) ---------- */
-
+/** 인수인계 확인 응답(P-9a). 프로젝트마다 역할 · 마지막 관리자 여부 · 서비스 권한 · 열린 작업 · 넘겨받을 후보가 온다. */
 type HandoverDto = {
   projects: {
     project: { projectKey: string; name: string }
@@ -333,16 +343,17 @@ type HandoverDto = {
     candidates: MemberRef[]
   }[]
 }
+/** 졸업 처리 창의 고르기 선택지(값 · 이름). */
 export type Option = { value: string; label: string }
+/** 졸업 처리 확인 화면(GraduateModal) 데이터: 회수할 역할 · 프로젝트 서비스 권한, 넘길 프로젝트 · 작업과 후보, GitHub 계정. */
 export type HandoverView = {
-  /** 회수할 역할 · 프로젝트 서비스 권한 */
   revoke: string[]
   projects: { key: string; label: string; lastManager: boolean; candidates: Option[] }[]
   tasks: { key: string; title: string; candidates: Option[]; initial: string }[]
   github: string | null
 }
 
-/** 졸업 처리 확인 화면. 목업은 담당자 값으로 이름을, 실서버는 구성원 ID 를 쓴다 */
+/** 졸업 처리 확인 화면 데이터를 불러온다. 후보 값은 목업이면 담당자 이름, 실서버면 구성원 ID 다. */
 export function useHandover(member: AdminRow, others: string[]) {
   return useResource<HandoverView>(
     ['handover', member.memberId],
@@ -392,25 +403,27 @@ export function useHandover(member: AdminRow, others: string[]) {
   )
 }
 
+/**
+ * 졸업 · 퇴실 처리 본문(6-2). kind 는 백엔드 DepartureKind 이며 휴학(MILITARY_LEAVE · LEAVE_OF_ABSENCE)은 지금 화면에 없다.
+ * expectedReturnOn 은 휴학일 때만 쓰는 복학 예정일이다.
+ */
 export type DepartureBody = {
-  /** 백엔드 DepartureKind. 휴학(MILITARY_LEAVE · LEAVE_OF_ABSENCE)은 지금 화면에 없다 */
   kind: 'GRADUATED' | 'LEFT' | 'MILITARY_LEAVE' | 'LEAVE_OF_ABSENCE'
   departedOn: string
-  /** 휴학일 때만 (복학 예정일, 선택) */
   expectedReturnOn?: string | null
   taskReassignments: { taskKey: string; assigneeMemberId: number | null }[]
   projectManagerHandovers: { projectKey: string; newManagerMemberId: number }[]
 }
-/** 6-2 졸업 · 퇴실 처리 → 회수한 역할 */
+/** 구성원을 졸업 · 퇴실 처리하고(6-2) 작업 · 관리자를 넘긴 뒤 회수한 역할 코드를 돌려준다. */
 export const departMember = (memberId: number, body: DepartureBody) =>
   api<{ departureId: number; revokedRoleCodes: string[] }>(`/members/${memberId}/departures`, { method: 'POST', body }).then(
     (r) => r.revokedRoleCodes,
   )
 
-/* ---------- 관리 · 권한 프리셋 (10-member 5-1~5-3) ---------- */
-
+/** 관리 · 권한 프리셋 화면 데이터: 사용 안 하는 것까지 포함한 프리셋과 역할 목록. */
 export type PresetsData = { presets: PresetView[]; roles: Role[] }
 
+/** 관리 · 권한 프리셋 화면의 프리셋(사용 안 함 포함)과 역할 목록을 불러온다. */
 export function usePresetsAdmin() {
   return useResource<PresetsData>(
     'admin-presets',
@@ -422,9 +435,13 @@ export function usePresetsAdmin() {
   )
 }
 
+/** 프리셋 반영 미리보기의 구성원 한 줄과 그 역할 코드. */
 export type PresetMember = { memberId: number; name: string; roles: string[] }
 
-/** 반영 미리보기: 이 프리셋을 적용한 재실 구성원과 그 역할 (5-3 설명대로 GET /members?presetId=) */
+/**
+ * 이 프리셋을 적용한 재실 구성원과 그 역할을 불러온다(5-3 대로 GET /members?presetId=, role-manage 만 가능).
+ * 목록(2-1)에는 역할 코드가 없어 구성원 상세(2-2)를 한 명씩 부른다.
+ */
 export function usePresetMembers(preset: PresetView) {
   return useResource<PresetMember[]>(
     ['preset-members', preset.id],
@@ -439,14 +456,13 @@ export function usePresetMembers(preset: PresetView) {
         (page) => api<MembersResponse>('/members', { query: { presetId: Number(preset.id), group: 'ACTIVE', page, size: 100 } }),
         (r) => r.page,
       )
-      // 백엔드 2-1 목록(MemberSummaryResponse)에는 역할 코드 없이 roleCount 만 있어 구성원 상세(2-2)를 한 명씩 부른다.
-      // presetId 거르기는 role-manage 만 쓸 수 있다
       const details = await Promise.all(presetMembers.map((m) => api<MemberDetailDto>(`/members/${m.memberId}`)))
       return details.map((d) => ({ memberId: d.memberId, name: d.name, roles: (d.roles ?? []).map((r) => r.code) }))
     },
   )
 }
 
+/** 프리셋 만들기 · 바꾸기 본문(5-2 · 5-3). 바뀐 칸만 담고 propagateToMemberIds 로 적용한 구성원에게 반영한다. */
 export type PresetBody = {
   name?: string
   description?: string | null
@@ -455,7 +471,7 @@ export type PresetBody = {
   enabled?: boolean
   propagateToMemberIds?: number[]
 }
-/** 화면의 바뀐 칸만 본문으로 */
+/** 저장된 프리셋과 비교해 화면에서 바뀐 칸만 프리셋 본문으로 만든다. 새 프리셋이면 모든 칸을 담는다. */
 export function presetBody(draft: Preset, saved: Preset | null): PresetBody {
   const b: PresetBody = {}
   if (!saved || draft.name !== saved.name) b.name = draft.name
@@ -465,18 +481,18 @@ export function presetBody(draft: Preset, saved: Preset | null): PresetBody {
   if (saved && draft.active !== saved.active) b.enabled = draft.active
   return b
 }
-/** 5-2 프리셋 만들기 */
+/** 프리셋을 만들고(5-2) 화면 모양으로 돌려준다. */
 export const createPreset = (body: PresetBody) => api<PresetDto>('/role-presets', { method: 'POST', body }).then(toPreset)
-/** 5-3 프리셋 바꾸기 · 사용 안 함 · 반영 */
+/** 프리셋을 바꾸거나 사용 안 함 · 반영하고(5-3) 바뀐 프리셋을 화면 모양으로 돌려준다. */
 export const updatePreset = (presetId: string, body: PresetBody) =>
   api<{ preset: PresetDto; propagated?: { memberId: number; addedRoleCodes: string[] }[] }>(`/role-presets/${presetId}`, {
     method: 'PATCH',
     body,
   }).then((r) => toPreset(r.preset))
 
-/* ---------- 관리 · 가입 신청 (10-member 3-2, 8-2, 8-3) ---------- */
-
+/** 가입 신청 상태(대기 · 승인 · 거절). */
 type SignupStatus = SignupRequest['status']
+/** 가입 신청 응답(8-2) 한 줄. 원하는 로그인 ID · 학번이 이미 쓰이는지 함께 온다. */
 type SignupDto = {
   applicationId: number
   name: string
@@ -493,8 +509,10 @@ type SignupDto = {
   rejectReason: string | null
   createdAt: string
 }
+/** 가입 신청 목록 응답: 상태별 수와 한 페이지. */
 type SignupsResponse = { counts: Record<SignupStatus, number>; page: PageResponse<SignupDto> }
 
+/** 가입 신청 응답을 화면 SignupRequest 로 바꾼다. */
 const toSignup = (x: SignupDto): SignupRequest => ({
   id: x.applicationId,
   name: x.name,
@@ -510,25 +528,25 @@ const toSignup = (x: SignupDto): SignupRequest => ({
   idTaken: x.desiredLoginIdTaken,
 })
 
+/** 관리 · 가입 신청 화면 데이터: 신청 목록, 받아 온 목록에 없는 상태별 건수(탭 숫자에 더함), 프리셋 선택지. */
 export type SignupsData = {
   requests: SignupRequest[]
-  /** 받아 온 목록에 없는 건수 (탭 숫자에 더한다) */
   extra: Record<SignupStatus, number>
   presets: PresetOption[]
 }
 const SIGNUP_STATUSES: SignupStatus[] = ['PENDING', 'APPROVED', 'REJECTED']
 
+/** 상태 탭마다 페이지를 끝까지 돌며 가입 신청을 모두 받고 프리셋 선택지와 함께 돌려준다. 목업은 지난 기록 수를 더한다. */
 export function useSignups() {
   return useResource<SignupsData>(
     'admin-signups',
     () => ({
       requests: signupRequests,
-      extra: { PENDING: 0, APPROVED: 11, REJECTED: 1 }, // 목업에 없는 지난 기록 수
+      extra: { PENDING: 0, APPROVED: 11, REJECTED: 1 },
       presets: mockPresets,
     }),
     async () => {
       const [lists, presets] = await Promise.all([
-        // 상태 탭마다 페이지를 끝까지 돌며 모두 받는다
         Promise.all(
           SIGNUP_STATUSES.map((status) =>
             fetchEveryPage((page) => api<SignupsResponse>('/signup-applications', { query: { status, page, size: 100 } }), (r) => r.page),
@@ -546,9 +564,10 @@ export function useSignups() {
   )
 }
 
+/** 로그인 ID 확인 결과(형식이 맞는지 · 쓸 수 있는지). 목업이면 null 이다. */
 export type IdCheck = { valid: boolean; available: boolean } | null
 
-/** 3-2 로그인 ID 확인 (목업은 null → 화면이 목업 규칙으로 판단) */
+/** 로그인 ID 가 형식에 맞고 쓸 수 있는지 확인한다(3-2). 목업은 null 을 돌려줘 화면이 목업 규칙으로 판단한다. */
 export function useLoginIdCheck(loginId: string) {
   return useResource<IdCheck>(
     ['login-id-check', loginId],
@@ -563,20 +582,21 @@ export function useLoginIdCheck(loginId: string) {
   )
 }
 
+/** 가입 신청 승인 · 거절 본문(8-3). 승인이면 계정에 쓸 로그인 ID · 학번 · 들어온 날 · 프리셋 · 역할을 담는다. */
 export type SignupReviewBody =
   | { decision: 'REJECT'; reason: string }
   | { decision: 'APPROVE'; loginId: string; studentNumber: string | null; joinedOn: string; presetIds: number[]; roleCodes: string[] }
 
-/** 8-3 승인 · 거절 → 승인이면 임시 비밀번호 */
+/** 가입 신청을 승인하거나 거절하고(8-3) 바뀐 신청과, 승인이면 임시 비밀번호를 돌려준다. */
 export const reviewSignup = (applicationId: number, body: SignupReviewBody) =>
   api<{ application: SignupDto; account: { memberId: number; loginId: string; temporaryPassword: string } | null }>(
     `/signup-applications/${applicationId}/review`,
     { method: 'POST', body },
   ).then((r) => ({ request: toSignup(r.application), temporaryPassword: r.account?.temporaryPassword ?? null }))
 
-/* ---------- 관리 · 권한 신청 (10-member 7-3, 7-5) ---------- */
-
+/** 권한 신청 상태. 화면 상태에 취소(CANCELLED)가 더해진다. */
 type AccessStatus = RoleRequest['status'] | 'CANCELLED'
+/** 권한 신청 응답(7-3) 한 줄. 프로젝트 서비스 권한이나 연구실 역할 신청이며, 내가 검토할 수 있는지(canReview)가 붙는다. */
 type AccessRequestDto = {
   requestId: number
   requester: MemberRef
@@ -597,9 +617,13 @@ type AccessRequestDto = {
   createdAt: string
 }
 
-/** 목업 RoleRequest + 승인할 수 있는지 · 승인할 사람 · 신청한 기한 · 내 신청인지 (자기 승인 금지 A013) */
+/**
+ * 권한 신청 화면 한 줄. 목업 RoleRequest 에 승인할 수 있는지 · 승인할 사람 · 신청한 기한 · 내 신청인지(자기 승인 금지 A013)를 더했다.
+ * RoleRequestsPage 가 쓴다.
+ */
 export type ReviewRequest = RoleRequest & { canReview: boolean; approverLabel: string; expiresOn: string | null; own: boolean }
 
+/** 권한 신청 응답을 화면 한 줄로 바꾼다. 대상 이름과 상태별 비고(만료일 · 거절 사유)를 만든다. */
 const toRoleRequest = (x: AccessRequestDto, meId?: number): ReviewRequest => {
   const status = x.status as RoleRequest['status']
   const target =
@@ -634,15 +658,19 @@ const toRoleRequest = (x: AccessRequestDto, meId?: number): ReviewRequest => {
   }
 }
 
+/** 관리 · 권한 신청 화면 데이터: 신청 목록과 받아 온 목록에 없는 상태별 건수. */
 export type RoleRequestsData = { requests: ReviewRequest[]; extra: Record<RoleRequest['status'], number> }
 const REQUEST_STATUSES: RoleRequest['status'][] = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED']
 
+/**
+ * 내가 검토할 권한 신청(REVIEW 범위)을 페이지 끝까지 받는다. 취소한 신청은 탭이 없어 빼고,
+ * 목업은 지난 처리 건수를 더해 시안 숫자(승인 8 · 거절 1 · 만료 3)를 맞춘다.
+ */
 export function useRoleRequests() {
   return useResource<RoleRequestsData>(
     'admin-role-requests',
     () => ({
       requests: roleRequests.map((r) => ({ ...r, canReview: true, approverLabel: '', expiresOn: null, own: false })),
-      // 목업에 없는 지난 처리 건수만큼 더해 시안 숫자(승인 8 · 거절 1 · 만료 3)를 맞춘다
       extra: Object.fromEntries(
         REQUEST_STATUSES.map((t) => [t, t === 'PENDING' ? 0 : ROLE_REQUEST_TOTALS[t] - roleRequests.filter((r) => r.status === t).length]),
       ) as Record<RoleRequest['status'], number>,
@@ -658,7 +686,6 @@ export function useRoleRequests() {
         ),
         api<{ memberId: number }>('/members/me'),
       ])
-      // 취소한 신청은 이 화면에 탭이 없어 뺀다
       const requests = all.filter((x) => x.status !== 'CANCELLED').map((x) => toRoleRequest(x, me.memberId))
       const extra = Object.fromEntries(
         REQUEST_STATUSES.map((t) => [t, Math.max(0, (res.counts[t] ?? 0) - requests.filter((r) => r.status === t).length)]),
@@ -668,31 +695,29 @@ export function useRoleRequests() {
   )
 }
 
-/** 7-5 승인 · 거절 → 바뀐 신청 */
+/** 권한 신청을 승인하거나 거절하고(7-5) 바뀐 신청을 돌려준다. */
 export const reviewAccessRequest = (
   requestId: number,
   body: { decision: 'APPROVE'; expiresOn: string | null } | { decision: 'REJECT'; reason: string },
 ) => api<AccessRequestDto>(`/auth/access-requests/${requestId}/review`, { method: 'POST', body }).then((x) => toRoleRequest(x))
 
-/* ---------- 관리 · 감사 로그 (50-infra AU-1, AU-2) ---------- */
-
+/** 감사 로그 거르기 값: 기간 · 행위자(실서버는 로그인 ID) · 분류 · 대상 · 1부터 세는 페이지. AuditPage 가 쓴다. */
 export type AuditFilter = {
   period: string
   actor: string
-  /** 실서버: 고른 행위자의 로그인 ID (actorLoginId 로 찾음) */
   actorLoginId?: string
   cat: string
   target: string
-  /** 1부터 */
   page: number
 }
-/** 목업 분류 + 백엔드에만 있는 분류 (SIGNUP · EXTERNAL) */
+/** 감사 로그 분류. 목업 분류에 백엔드에만 있는 가입 · 외부 · 회계를 더했다. */
 export type AuditCategoryView = AuditCategory | '가입' | '외부' | '회계'
+/** 감사 로그 표 한 줄. 행위자 로그인 ID 가 붙는다. */
 export type AuditRow = Omit<AuditLog, 'category'> & { category: AuditCategoryView; loginId: string | null }
+/** 감사 로그 한 페이지와 전체 페이지 수. */
 export type AuditData = { logs: AuditRow[]; totalPages: number }
 
 const PERIOD_DAYS: Record<string, number> = { 오늘: 0, '최근 7일': 6, '최근 30일': 29, '최근 1년': 364 }
-// 백엔드 AuditCategory (audit/api/event/AuditCategory.java)
 const CAT_CODE: Record<AuditCategoryView, string> = {
   구성원: 'MEMBER',
   권한: 'ROLE',
@@ -704,11 +729,9 @@ const CAT_CODE: Record<AuditCategoryView, string> = {
   회계: 'LEDGER',
   로그인: 'LOGIN',
 }
-/** 실서버 거르기의 분류 선택지 */
 export const AUDIT_CATEGORIES = Object.keys(CAT_CODE) as AuditCategoryView[]
 const CAT_LABEL = Object.fromEntries(Object.entries(CAT_CODE).map(([label, code]) => [code, label])) as Record<string, AuditCategoryView>
 
-// 백엔드 AuditTargetType (audit/api/event/AuditTargetType.java) 중 화면에서 거르는 것
 const TARGET_CODE: Record<string, string> = {
   구성원: 'MEMBER',
   역할: 'ROLE',
@@ -728,10 +751,8 @@ const TARGET_CODE: Record<string, string> = {
   파일: 'FILE',
   '감사 로그': 'AUDIT_LOG',
 }
-/** 대상 거르기 선택지 */
 export const AUDIT_TARGETS = Object.keys(TARGET_CODE)
 
-// 백엔드 AuditAction (audit/api/event/AuditAction.java)
 const ACTION_LABEL: Record<string, string> = {
   MEMBER_CREATED: '구성원 생성',
   MEMBER_UPDATED: '구성원 변경',
@@ -794,6 +815,7 @@ const ACTION_LABEL: Record<string, string> = {
   LOGIN_FAILED: '로그인',
 }
 
+/** 감사 로그 응답(AU-1) 한 줄. 바뀐 값(changes) · 결과 · 접속 IP · User-Agent 가 온다. */
 type AuditDto = {
   auditLogId: number
   occurredAt: string
@@ -809,8 +831,9 @@ type AuditDto = {
   userAgent: string | null
 }
 
+/** 바뀐 값 하나를 감사 로그 글자로 바꾼다(배열은 [a, b], 없으면 '없음'). */
 const show = (v: unknown) => (Array.isArray(v) ? `[${v.join(', ')}]` : v == null ? '없음' : typeof v === 'object' ? JSON.stringify(v) : String(v))
-/** { roles: { before, after } } → '[a, b] → [a, b, c]' */
+/** 바뀐 값 { roles: { before, after } } 를 '[a, b] → [a, b, c]' 처럼 적는다. 칸이 여럿이면 칸 이름을 붙인다. */
 function describeChanges(c: Record<string, unknown> | null) {
   if (!c) return ''
   const entries = Object.entries(c)
@@ -825,7 +848,7 @@ function describeChanges(c: Record<string, unknown> | null) {
     })
     .join(' · ')
 }
-/** User-Agent 원문 → 'Chrome · Windows' */
+/** User-Agent 원문을 'Chrome · Windows' 처럼 브라우저 · OS 로 줄인다. */
 function shortUa(ua: string | null) {
   if (!ua) return ''
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '기타'
@@ -833,6 +856,7 @@ function shortUa(ua: string | null) {
   return `${browser} · ${os}`
 }
 
+/** 감사 로그 응답을 표 한 줄로 바꾼다. 요약이 없으면 바뀐 값, 로그인 기록이면 브라우저 · OS 를 적는다. */
 const toAudit = (x: AuditDto): AuditRow => ({
   at: kstShort(x.occurredAt),
   actor: x.actor?.name ?? (x.category === 'LOGIN' && x.result === 'FAILURE' ? '(알 수 없음)' : '시스템'),
@@ -845,7 +869,7 @@ const toAudit = (x: AuditDto): AuditRow => ({
   ok: x.result === 'SUCCESS',
 })
 
-/** 화면 거르기 값 → AU-1 쿼리 (page 는 따로) */
+/** 화면 거르기 값을 AU-1 쿼리(서울 기준 기간 · 행위자 · 분류 · 대상)로 바꾼다. page 는 따로 붙인다. */
 function auditQuery(f: AuditFilter) {
   const to = todayKst()
   return {
@@ -857,6 +881,7 @@ function auditQuery(f: AuditFilter) {
   }
 }
 
+/** 거르기 값에 맞는 감사 로그 한 페이지를 불러온다. 목업은 목업 로그를 화면에서 거른다. */
 export function useAuditLogs(f: AuditFilter) {
   return useResource<AuditData>(
     ['audit-logs', f],
@@ -873,7 +898,7 @@ export function useAuditLogs(f: AuditFilter) {
   )
 }
 
-/** AU-2 같은 조건으로 서버가 만든 CSV 내려받기 */
+/** 같은 거르기 조건으로 서버가 만든 감사 로그 CSV 를 받아(AU-2) 파일로 내려받는다. 실패하면 ApiError 를 던진다. */
 export async function downloadAuditCsv(f: AuditFilter) {
   const q = auditQuery(f)
   const qs = new URLSearchParams(
@@ -893,58 +918,64 @@ export async function downloadAuditCsv(f: AuditFilter) {
   saveBlob(await res.blob(), name)
 }
 
-/* ---------- 관리 · 공통코드 (backoffice, 10-member 9-2) · SSO secret ---------- */
-// BackofficeController: /api/v1/backoffice/common-codes/** 는 모두 code-manage.
-// SsoController: /api/v1/sso/clients · /clients/{clientId}/secret 는 sso-admin.
 const CODES = '/backoffice/common-codes'
 
+/** 공통코드 그룹 응답. refDescriptions 는 ref1~ref5 칸의 의미(쓰지 않는 칸은 null)로 열 제목이 된다. */
 type CodeGroupDto = {
   codeId: string
   description: string
-  /** ref1~ref5 칸의 의미 (쓰지 않는 칸은 null) → 열 제목 */
   refDescriptions: (string | null)[] | null
   enabled: boolean
   rowAddable: boolean
 }
+/** 공통코드 상세 코드 응답. refs 는 ref1~ref5 값(비어 있으면 null)이다. */
 type CodeDetailDto = {
   codeId: string
   detailCodeId: string
   description: string
-  /** ref1~ref5 (비어 있으면 null) */
   refs: (string | null)[] | null
   displayOrder: number
   enabled: boolean
   updatedAt: string | null
   updatedBy: string | null
 }
+/** SSO client 응답(/sso/clients). secret 을 마지막으로 발급한 시각이 온다. */
 type SsoClientDto = { clientId: string; name: string; redirectUris: string[]; secretIssuedAt: string | null }
 
+/** 공통코드 화면의 그룹 한 줄. ref 칸 의미와 행을 더할 수 있는지가 붙는다. CodesPage · CodeGroupList 가 쓴다. */
 export type CodeGroupView = CodeGroup & { refDescriptions: (string | null)[]; rowAddable: boolean }
-/** 표의 ref 열 하나. index = refs 의 자리 (0 = ref1), list = 쉼표로 나눠 칩으로 보여 줌 */
+/** 공통코드 표의 ref 열 하나. index 는 refs 의 자리(0 = ref1), list 면 쉼표로 나눠 칩으로 보여 준다. */
 export type CodeColumn = { index: number; label: string; list: boolean }
+/**
+ * 공통코드 표 한 줄. refs 는 ref1~ref5(빈 칸은 '')다. SSO_APP 이면 secretIssuedAt 에 마지막 secret 발급 시각이 오고,
+ * null 은 아직 발급 안 함(OIDC 로그인 안 받음), undefined 는 모름이다.
+ */
 export type CodeRowView = {
   code: string
   name: string
-  /** ref1~ref5 (빈 칸은 '') */
   refs: string[]
   enabled: boolean
   displayOrder: number
-  /** SSO_APP: 마지막 secret 발급 시각 (null = 아직 발급 안 함 → OIDC 로그인 안 받음, undefined = 모름) */
   secretIssuedAt?: string | null
 }
+/**
+ * 공통코드 표 데이터(열 · 행 · 설명). 그룹이 없으면 null 이다.
+ * canIssueSecret 은 SSO_APP 에서 secret 발급 버튼을 보일지다(sso-admin 이 아니면 /sso/clients 가 403).
+ */
 export type CodeTable = {
   desc: string
   columns: CodeColumn[]
   rows: CodeRowView[]
-  /** SSO_APP 에서 secret 발급 버튼을 보일지 (sso-admin 이 아니면 /sso/clients 가 403) */
   canIssueSecret: boolean
 } | null
 
 const REF_COUNT = 5
+/** ref 값을 늘 5칸으로 맞추고 빈 칸은 '' 로 채운다. */
 const padRefs = (refs: (string | null)[] | null | undefined) => Array.from({ length: REF_COUNT }, (_, i) => refs?.[i] ?? '')
-/** 열 제목에 '쉼표' 가 있으면 여러 값 칸 (예: SSO_APP ref2 접근 허용 역할, ref4 redirect URI) */
+/** 그룹의 ref 칸 의미로 표 열을 만든다. 열 제목에 '쉼표' 가 있으면 여러 값 칸이다(예: SSO_APP 접근 허용 역할, redirect URI). */
 const toColumns = (descs: (string | null)[]): CodeColumn[] =>
   descs.flatMap((d, index) => (d ? [{ index, label: `${d} (ref${index + 1})`, list: d.includes('쉼표') }] : []))
+/** 상세 코드 응답을 표 한 줄로 바꾼다. */
 const toCodeRow = (r: CodeDetailDto): CodeRowView => ({
   code: r.detailCodeId,
   name: r.description,
@@ -952,15 +983,15 @@ const toCodeRow = (r: CodeDetailDto): CodeRowView => ({
   enabled: r.enabled,
   displayOrder: r.displayOrder,
 })
-/** 여러 값 칸을 칩 목록으로 */
+/** 여러 값 칸의 글자를 쉼표로 나눠 칩 목록으로 만든다. */
 export const splitRef = (v: string) =>
   v
     .split(',')
     .map((x) => x.trim())
     .filter(Boolean)
 
-// 목업: mocks/adminOps 의 codeRows (ref1 · ref2(목록) · ref4) 를 ref 자리 모양으로 바꾼다
 const MOCK_REF_INDEX = [0, 1, 3]
+/** 목업 codeRows(ref1 · ref2 목록 · ref4)를 ref 자리 모양의 표로 바꾼다. 없는 그룹이면 null. */
 function mockCodeTable(code: string): CodeTable {
   const t = codeRows[code]
   if (!t) return null
@@ -978,6 +1009,7 @@ function mockCodeTable(code: string): CodeTable {
   }
 }
 
+/** 공통코드 그룹 목록을 불러온다(backoffice, code-manage 필요). */
 export function useCodeGroups() {
   return useResource<CodeGroupView[]>(
     'code-groups',
@@ -992,6 +1024,10 @@ export function useCodeGroups() {
   )
 }
 
+/**
+ * 고른 공통코드 그룹의 상세 코드 표를 불러온다(code-manage). SSO_APP 이면 /sso/clients(sso-admin)로 secret 발급 시각을 붙이고,
+ * 403 이면 발급 버튼을 숨긴다.
+ */
 export function useCodeTable(group: CodeGroupView | undefined) {
   return useResource<CodeTable>(
     ['code-table', group?.code],
@@ -1015,48 +1051,54 @@ export function useCodeTable(group: CodeGroupView | undefined) {
   )
 }
 
-/** 상세 코드 사용 켜기 · 끄기 (POST …/enable · …/disable) */
+/** 상세 코드 사용을 켜거나 끈다(POST …/enable · …/disable). */
 export const setCodeEnabled = (groupCode: string, detailCode: string, enabled: boolean) =>
   api<null>(`${CODES}/${encodeURIComponent(groupCode)}/details/${encodeURIComponent(detailCode)}/${enabled ? 'enable' : 'disable'}`, {
     method: 'POST',
   })
 
+/** 상세 코드 추가 본문. refs 는 ref1~ref5 순서이고 빈 칸은 서버가 null 로 저장한다. */
 export type CodeDetailBody = { detailCodeId: string; description: string; refs: string[]; displayOrder: number }
-/** 상세 코드 추가 (rowAddable 인 그룹만). refs 는 ref1~ref5 순서, 빈 칸은 서버가 null 로 저장 */
+/** 행을 더할 수 있는 그룹에 상세 코드를 더하고 표 한 줄로 돌려준다. */
 export const createCodeDetail = (groupCode: string, body: CodeDetailBody) =>
   api<CodeDetailDto>(`${CODES}/${encodeURIComponent(groupCode)}/details`, { method: 'POST', body }).then(toCodeRow)
 
+/** 서버의 공통코드 캐시를 비운다. */
 export const evictCodeCache = () => api<null>(`${CODES}/cache/evict`, { method: 'POST' })
 
-/** client secret 새로 발급 (sso-admin) → 한 번만 보이는 원문 */
+/** SSO client secret 을 새로 발급하고(sso-admin) 한 번만 보이는 원문과 발급 시각을 돌려준다. */
 export const issueClientSecret = (clientId: string) =>
   api<{ clientId: string; clientSecret: string; issuedAt: string }>(`/sso/clients/${encodeURIComponent(clientId)}/secret`, {
     method: 'POST',
   }).then((r) => ({ secret: r.clientSecret, issuedAt: r.issuedAt }))
 
-/* ---------- 관리 · GitHub (50-infra G-4, G-6~G-8) ---------- */
-
+/** 관리 · GitHub 구성원 표 한 줄: 연결한 계정 · 팀 · 조직 상태. */
 export type GithubMemberRow = { memberId: number; name: string; login: string | null; team: string; state: 'MEMBER' | 'INVITED' | 'NONE' }
+/** 정리할 GitHub 계정 한 줄. orphan 은 조직에만 있는 계정, failed 는 조직 제거에 실패한 구성원이다. GithubPage 가 쓴다. */
 export type CleanupItem = { login: string; reason: string; kind: 'orphan' | 'failed'; githubLogin: string; memberId?: number }
+/** 최근 webhook 수신 한 줄. */
 export type WebhookRow = { at: string; event: string; detail: string; ok: boolean }
+/**
+ * 관리 · GitHub 화면 데이터. rescan 은 마지막 다시 훑기 시각, stale 은 마지막 수신이 24시간보다 오래됨,
+ * orgUnavailable 은 GitHub 조직 목록을 못 읽음이다.
+ */
 export type GithubAdminData = {
   stats: { linked: number; active: number; orgMembers: number | null; lastWebhook: string }
   members: GithubMemberRow[]
   cleanup: CleanupItem[]
   webhooks: WebhookRow[]
-  /** 마지막 다시 훑기 시각 */
   rescan: string
-  /** 마지막 수신이 24시간보다 오래됨 */
   stale: boolean
-  /** GitHub 조직 목록을 못 읽음 */
   orgUnavailable: boolean
 }
 
+/** GitHub 계정 관리 응답(G-4): 요약 수 · 조직에만 있는 계정 · 구성원별 연결. */
 type GithubAdminDto = {
   summary: { activeCount: number; linkedActiveCount: number; orgMemberCount: number | null; needsCleanupCount: number }
   orgOnly: { status: 'OK' | 'UNAVAILABLE'; accounts: { githubLogin: string; githubUserId: number }[] }
   members: PageResponse<{ member: MemberRef; account: GithubAccountDto }>
 }
+/** webhook 수신 기록 응답: 마지막 수신 · 다시 훑기와 최근 수신 목록. */
 type DeliveriesDto = {
   lastReceivedAt: string | null
   stale: boolean
@@ -1073,6 +1115,10 @@ type DeliveriesDto = {
   }>
 }
 
+/**
+ * 관리 · GitHub 화면의 연결 현황 · 정리할 계정 · 최근 webhook 을 불러온다.
+ * 연결했지만 아직 조직에 없으면(초대 전 · 대기) 초대 보냄으로 보여 준다.
+ */
 export function useGithubAdmin() {
   return useResource<GithubAdminData>(
     'admin-github',
@@ -1105,7 +1151,6 @@ export function useGithubAdmin() {
             name: member.name,
             login: account ? `@${account.githubLogin}` : null,
             team: account?.orgTeam ?? '-',
-            // 연결했지만 아직 조직에 없으면(초대 전 · 대기) "초대 보냄" 으로 보여 준다
             state: !account ? 'NONE' : account.orgStatus === 'MEMBER' ? 'MEMBER' : 'INVITED',
           })),
         cleanup: [
@@ -1139,21 +1184,22 @@ export function useGithubAdmin() {
   )
 }
 
-/** G-7 연결 요청 알림 */
+/** 구성원에게 GitHub 연결 요청 알림을 보낸다(G-7). */
 export const sendLinkReminder = (memberId: number) =>
   api<{ sentMemberIds: number[]; skippedMemberIds: number[] }>('/github/link-reminders', { method: 'POST', body: { memberIds: [memberId] } })
 
-/** G-6 조직에서 빼기 (조직에만 있는 계정은 githubLogin, 제거 실패 다시 시도는 memberId) */
+/** 계정을 GitHub 조직에서 빼는 작업을 건다(G-6). 조직에만 있는 계정은 githubLogin, 제거 실패 다시 시도는 memberId 로 보낸다. */
 export const removeFromOrg = (c: CleanupItem) =>
   api<{ jobId: number; status: string }>('/github/org-sync', {
     method: 'POST',
     body: c.kind === 'failed' && c.memberId !== undefined ? { action: 'REMOVE', memberId: c.memberId } : { action: 'REMOVE', githubLogin: c.githubLogin },
   })
 
-/* ---------- 내 프로필 (10-member 1-1~1-4, 7-1 / 50-infra G-1 · G-3 · G-5 / 20-communication NT-4 · 5) ---------- */
-
+/** 내 프로필에서 고칠 수 있는 칸(이메일 · 전화 · 전화 공개 · 소개 · 생년월일). ProfilePage · ProfileForm 이 쓴다. */
 export type ProfileForm = { email: string; phone: string; phonePublic: boolean; intro: string; birthDate: string }
+/** 알림 설정 묶음 한 줄. locked 면 끌 수 없는 필수 알림이다. */
 export type NotiPref = { key: string; label: string; locked: boolean; enabled: boolean }
+/** 내 프로필 화면 데이터: 기본 정보 · 사진 · 고칠 칸 · 연구실 역할 · 프로젝트 서비스 권한 · GitHub · 알림 설정. */
 export type ProfileData = {
   memberId: number
   name: string
@@ -1169,6 +1215,7 @@ export type ProfileData = {
   prefs: NotiPref[]
 }
 
+/** 내 정보 응답(1-1, GET /members/me). */
 type MeDto = {
   memberId: number
   studentNumber: string
@@ -1185,11 +1232,14 @@ type MeDto = {
   photoUrl: string | null
   birthDate?: string | null
 }
+/** 서비스 권한 하나(켜짐 · 수준 · 받은 곳 · 만료). */
 type LevelDto = { enabled: boolean; level: string; source: string; expiresAt: string | null }
+/** 내 서비스 권한 응답(7-1): 연구실 역할과 프로젝트별 Vault · Jenkins 권한. */
 type ServiceAccessDto = {
   labRoles: (RoleRef & { expiresAt: string | null })[]
   projects: { project: { projectKey: string; name: string }; projectRole: string; vault: LevelDto; jenkins: LevelDto }[]
 }
+/** 알림 설정 응답(NT-4): 묶음마다 켜짐 · 필수 여부. */
 type NotiSettingsDto = { groups: { group: string; label: string; enabled: boolean; mandatory: boolean }[] }
 
 const MOCK_PREFS: NotiPref[] = [
@@ -1201,6 +1251,7 @@ const MOCK_PREFS: NotiPref[] = [
   { key: 'noticeComment', label: '댓글 (공지 · 보고 · 정책)', locked: false, enabled: false },
   { key: 'ledger', label: '회계 장부', locked: false, enabled: true },
 ]
+/** 내 정보 응답을 프로필 입력 칸으로 바꾼다. 비어 있으면 '' 로 채운다. */
 const toForm = (m: MeDto): ProfileForm => ({
   email: m.email ?? '',
   phone: m.phone ?? '',
@@ -1208,15 +1259,19 @@ const toForm = (m: MeDto): ProfileForm => ({
   intro: m.intro ?? '',
   birthDate: m.birthDate ?? '',
 })
+/** 알림 설정 응답을 화면 묶음 목록으로 바꾼다. */
 const toPrefs = (n: NotiSettingsDto): NotiPref[] => n.groups.map((g) => ({ key: g.group, label: g.label, locked: g.mandatory, enabled: g.enabled }))
+/** GitHub 조직 상태를 프로필에 보일 문구(조직 · 팀, 초대 수락 대기, 초대 준비 중)로 바꾼다. */
 const orgLabel = (a: NonNullable<GithubAccountDto>) =>
   a.orgStatus === 'MEMBER'
     ? `Hoseo-I-Turtle 조직${a.orgTeam ? ` · ${a.orgTeam} 팀` : ''}`
     : a.orgStatus === 'INVITED'
       ? 'Hoseo-I-Turtle 조직 초대 · 메일에서 수락해 주세요'
       : 'Hoseo-I-Turtle 조직 초대 준비 중'
+/** 서비스 권한을 'Vault 쓰기' · 'Jenkins 안 씀' 같은 문구로 바꾼다. */
 const levelText = (svc: string, l: LevelDto) => (l.enabled ? `${svc} ${LEVEL_NAME[l.level] ?? l.level}` : `${svc} 안 씀`)
 
+/** 내 프로필 화면 데이터(내 정보 · 서비스 권한 · GitHub · 알림 설정)를 불러온다. */
 export function useMyProfile() {
   return useResource<ProfileData>(
     'my-profile',
@@ -1269,7 +1324,7 @@ export function useMyProfile() {
   )
 }
 
-/** 1-2 내 연락 정보 · 소개 · 생년월일 — 바뀐 칸만 보내고 빈 값은 null(지움) */
+/** 내 연락 정보 · 소개 · 생년월일을 저장한다(1-2). 바뀐 칸만 보내고 빈 값은 null 로 지운 뒤 저장된 칸을 돌려준다. */
 export function saveMyProfile(form: ProfileForm, saved: ProfileForm) {
   const body: Record<string, string | boolean | null> = {}
   const text = (k: 'email' | 'phone' | 'intro' | 'birthDate') => {
@@ -1283,7 +1338,7 @@ export function saveMyProfile(form: ProfileForm, saved: ProfileForm) {
   return api<MeDto>('/members/me', { method: 'PATCH', body }).then(toForm)
 }
 
-/** 사진 가운데를 정사각형으로 자를 영역 (원본 px) */
+/** 사진 가운데를 정사각형으로 자를 영역(원본 px)을 구한다. */
 async function centerSquare(file: File) {
   const bmp = await createImageBitmap(file)
   const size = Math.min(bmp.width, bmp.height)
@@ -1293,9 +1348,8 @@ async function centerSquare(file: File) {
 }
 
 /**
- * 1-3 프로필 사진 바꾸기: F-1 올리기 시작 → Garage 로 PUT → F-2 완료 → 사진으로 지정.
- * 백엔드는 crop(원본 기준 정사각형 x · y · size) 을 받는다. 화면에 자르기 도구가 아직 없어 가운데 정사각형을 보낸다.
- * 프로필 사진은 최대 5MB (FILE_POLICY MAX_PROFILE_PHOTO_MB) 라 늘 SINGLE 로 온다.
+ * 프로필 사진을 바꾼다(1-3): 올리기 시작(F-1) → 저장소에 PUT → 완료(F-2) → 사진으로 지정하고 새 사진 주소를 돌려준다.
+ * 화면에 자르기 도구가 아직 없어 가운데 정사각형을 crop 으로 보내며, 사진은 최대 5MB 라 늘 SINGLE 로 온다.
  */
 export async function uploadProfilePhoto(memberId: number, file: File) {
   const crop = await centerSquare(file)
@@ -1318,16 +1372,16 @@ export async function uploadProfilePhoto(memberId: number, file: File) {
   return resolveUrl(r.photoUrl)
 }
 
-/** 1-4 프로필 사진 지우기 */
+/** 프로필 사진을 지운다(1-4). */
 export const deleteProfilePhoto = (memberId: number) => api<null>(`/members/${memberId}/photo`, { method: 'DELETE' })
 
-/** G-1 연결 시작 주소 — XHR 이 아니라 페이지 이동 */
+/** GitHub 연결 시작 주소(G-1)를 돌려준다. XHR 이 아니라 페이지 이동으로 연다. */
 export const githubLinkStartUrl = () => `${getApiBase().replace(/\/$/, '')}/github/link/start`
 
-/** G-5 연결 해제 */
+/** GitHub 연결을 해제한다(G-5). */
 export const unlinkGithub = (memberId: number) => api<null>(`/github/accounts/${memberId}`, { method: 'DELETE' })
 
-/** G-2 가 돌려보낸 결과 (/profile?github=linked | error&code=) */
+/** GitHub 연결(G-2)이 돌려보낸 주소(/profile?github=linked | error&code=)에서 성공 여부와 안내 문구를 만든다. 결과가 없으면 null. */
 export function githubLinkResult(search: string) {
   const q = new URLSearchParams(search)
   const r = q.get('github')
@@ -1342,16 +1396,16 @@ export function githubLinkResult(search: string) {
   return { ok: false, message: msg[q.get('code') ?? ''] ?? 'GitHub 연결에 실패했어요.' }
 }
 
-/** NT-5 알림 설정 저장 (바꾼 묶음만) */
+/** 알림 묶음 하나의 켜짐을 저장하고(NT-5) 바뀐 설정 목록을 돌려준다. */
 export const saveNotiPref = (group: string, enabled: boolean) =>
   api<NotiSettingsDto>('/notifications/settings', { method: 'PUT', body: { groups: [{ group, enabled }] } }).then(toPrefs)
 
-/* ---------- 관리 · 구성원 추가 (3-1, 3-2) ---------- */
-
+/** 값 하나의 확인 결과(형식이 맞는지 · 쓸 수 있는지). 묻지 않았으면 null. */
 type IdStatus = { value: string; valid: boolean; available: boolean } | null
+/** 로그인 ID · 구성원 번호 확인 결과와 추천 인턴 번호. 구성원 추가 모달이 쓴다. */
 export type IdentifierCheck = { loginId: IdStatus; studentNumber: IdStatus; suggestedInternNumber: string | null }
 
-/** 3-2 로그인 ID · 구성원 번호 확인 (둘 다 선택). 목업은 형식만 본다 */
+/** 로그인 ID · 구성원 번호를 확인한다(3-2, 둘 다 선택). 목업은 형식만 본다. */
 export async function checkIdentifiers(q: { loginId?: string; studentNumber?: string }): Promise<IdentifierCheck> {
   if (!isLive()) {
     const id = q.loginId ? { value: q.loginId, valid: /^[a-z][a-z0-9._-]{3,29}$/.test(q.loginId), available: q.loginId !== 'minseo' } : null
@@ -1361,6 +1415,10 @@ export async function checkIdentifiers(q: { loginId?: string; studentNumber?: st
   return api<IdentifierCheck>('/members/identifier-check', { query: { loginId: q.loginId || undefined, studentNumber: q.studentNumber || undefined } })
 }
 
+/**
+ * 구성원 만들기 본문(3-1). sendInvitation 이면 처음 비밀번호 대신 24시간 초대 메일을 보낸다.
+ * 이때 이메일이 필요하고, 메일 설정이 꺼져 있으면 M039 다.
+ */
 export type NewMember = {
   studentNumber: string
   loginId: string
@@ -1371,13 +1429,13 @@ export type NewMember = {
   phone: string | null
   presetIds: number[]
   roleCodes: string[]
-  /** true 면 처음 비밀번호 대신 초대 메일 (24시간 링크) — 이메일 필수, 메일 설정이 꺼져 있으면 M039 */
   sendInvitation?: boolean
 }
 
+/** 만든 구성원 결과. 처음 비밀번호는 이 응답에서만 보이고, 초대 메일로 만들면 null 이다. */
 export type CreatedMember = { memberId: number; loginId: string; temporaryPassword: string | null; invitationSent: boolean }
 
-/** 3-1 구성원 만들기 → 처음 비밀번호 (이 응답에서만 보인다). 초대 메일로 만들면 비밀번호 없이 invitationSent */
+/** 구성원을 만들고(3-1) 처음 비밀번호나 초대 메일 발송 여부를 돌려준다. 목업은 예시 값이다. */
 export async function createMember(m: NewMember): Promise<CreatedMember> {
   if (!isLive()) {
     return m.sendInvitation
@@ -1391,10 +1449,11 @@ export async function createMember(m: NewMember): Promise<CreatedMember> {
   return { ...r, invitationSent: Boolean(r.invitationSent) }
 }
 
-/* ---------- 초대 메일 (3-9 ~ 3-11) ---------- */
-
+/** 초대 메일 설정: 메일을 보낼 수 있는지와 링크 유효 시간. */
 export type InvitationPolicy = { mailEnabled: boolean; ttlHours: number }
+/** 초대 메일 상태. */
 export type InvitationStatus = 'NONE' | 'PENDING' | 'SENT' | 'FAILED' | 'EXPIRED' | 'COMPLETED'
+/** 구성원의 가장 최근 초대(3-10). 계정 조치 카드(AccountActionsCard)가 보여 준다. */
 export type InvitationView = {
   status: InvitationStatus
   email: string | null
@@ -1405,7 +1464,7 @@ export type InvitationView = {
   failureReason: string | null
 }
 
-/** 3-9 초대 메일을 보낼 수 있는지 (목업은 켜져 있는 것으로) */
+/** 초대 메일을 보낼 수 있는지 불러온다(3-9). 목업은 켜져 있는 것으로 본다. */
 export function useInvitationPolicy() {
   return useResource<InvitationPolicy>(
     'invitation-policy',
@@ -1418,37 +1477,37 @@ const MOCK_INVITATION: InvitationView = {
   status: 'NONE', email: null, requestedAt: null, sentAt: null, expiresAt: null, usedAt: null, failureReason: null,
 }
 
-/** 3-10 구성원의 가장 최근 초대 */
+/** 구성원의 가장 최근 초대를 불러온다(3-10). */
 export async function fetchInvitation(memberId: number): Promise<InvitationView> {
   if (!isLive()) return MOCK_INVITATION
   return api<InvitationView>(`/members/${memberId}/invitation`)
 }
 
-/** 3-11 초대 메일 다시 보내기 (새 링크, 옛 링크는 끝남) → PENDING */
+/** 초대 메일을 새 링크로 다시 보내고(3-11, 옛 링크는 끝남) 바뀐 초대를 돌려준다. */
 export async function resendInvitation(memberId: number): Promise<InvitationView> {
   if (!isLive()) return { ...MOCK_INVITATION, status: 'SENT', sentAt: new Date().toISOString() }
   return api<InvitationView>(`/members/${memberId}/invitation`, { method: 'POST' })
 }
 
-/** 구성원 목록이 다시 불러오게 알린다 (구성원 추가 모달 → 관리 · 구성원) */
 const MEMBERS_CHANGED = 'iturtle:members-changed'
+/** 구성원 추가 모달에서 구성원이 바뀌었다고 알려 관리 · 구성원 목록이 다시 불러오게 한다. */
 export const notifyMembersChanged = () => window.dispatchEvent(new Event(MEMBERS_CHANGED))
+/** 구성원 바뀜 이벤트를 듣다가 reload 를 부르고, 듣기를 끝내는 함수를 돌려준다. */
 export function onMembersChanged(reload: () => void) {
   window.addEventListener(MEMBERS_CHANGED, reload)
   return () => window.removeEventListener(MEMBERS_CHANGED, reload)
 }
 
-/** 구성원 추가에 쓰는 프리셋 (켜진 것만, 구분별 기본 프리셋 포함) */
+/** 구성원 추가에 쓸 켜진 프리셋(구분별 기본 프리셋 포함)을 불러온다. */
 export function useAddMemberPresets() {
   return useResource<PresetView[]>('add-member-presets', () => mockPresetViews().filter((p) => p.active), () => fetchPresets(false))
 }
 
-/* ---------- 관리 · 같이 가질 수 없는 역할 (3-12, MEM-5-12) ---------- */
-
+/** 같이 가질 수 없는 두 역할 규칙(공통코드 ROLE_CONFLICT, 3-12). MemberDetailCard 가 경고에 쓴다. */
 export type RoleConflictRule = { ruleCode: string; roleA: string; roleB: string; reason: string }
+/** 역할 충돌 규칙과 이미 두 역할을 모두 가진 구성원 목록. */
 export type RoleConflicts = { rules: RoleConflictRule[]; members: { memberId: number; name: string; conflicts: RoleConflictRule[] }[] }
 
-/** 목업 규칙 = 운영 기본값 (공통코드 ROLE_CONFLICT) */
 const MOCK_CONFLICT_RULES: RoleConflictRule[] = [
   {
     ruleCode: 'REPORT_WRITE_REVIEW',
@@ -1458,7 +1517,7 @@ const MOCK_CONFLICT_RULES: RoleConflictRule[] = [
   },
 ]
 
-/** 규칙과 이미 두 역할을 모두 가진 구성원 (자동으로 빼지 않는다 — 경고용) */
+/** 역할 충돌 규칙과 이미 두 역할을 모두 가진 구성원을 불러온다. 자동으로 빼지 않는 경고용이며 목업 규칙은 운영 기본값이다. */
 export function useRoleConflicts() {
   return useResource<RoleConflicts>(
     'admin-role-conflicts',
@@ -1476,6 +1535,6 @@ export function useRoleConflicts() {
   )
 }
 
-/** 이 역할 목록이 어기는 규칙 */
+/** 이 역할 목록이 어기는 충돌 규칙을 골라낸다. */
 export const violatedRules = (roles: string[], rules: RoleConflictRule[]) =>
   rules.filter((rule) => roles.includes(rule.roleA) && roles.includes(rule.roleB))

@@ -5,6 +5,11 @@ import { StateBadge } from '../StateBadge'
 import a from '../admin.module.css'
 import s from './MemberTable.module.css'
 
+// @jemin6372
+/**
+ * 구성원 표의 상태 필터(재실 · 졸업 · 비활성 · 잠김) 값이다.
+ * 관리 › 구성원 화면(AdminMembersPage)이 필터 상태로 쓴다.
+ */
 export type MemberFilter = 'ACTIVE' | 'GRADUATED' | 'DISABLED' | 'LOCKED'
 
 const FILTERS = [
@@ -14,6 +19,7 @@ const FILTERS = [
   ['LOCKED', '잠김'],
 ] as const
 
+/** 구성원 표가 받는 값이다. 목록 · 필터별 개수 · 검색어 · 고른 행과, 같이 가질 수 없는 역할을 둘 다 가져 경고할 구성원 ID 를 담는다. */
 type Props = {
   list: AdminRow[]
   counts: Record<MemberFilter, number>
@@ -23,11 +29,13 @@ type Props = {
   onQuery: (q: string) => void
   selectedId: number
   onSelect: (id: number) => void
-  /** 같이 가질 수 없는 역할을 둘 다 가진 구성원 (경고 표시) */
   conflictIds?: number[]
 }
 
-/** 구성원 표: 검색 · 상태 필터 · 행 (누르면 오른쪽 상세) */
+/**
+ * 검색 · 상태 필터와 구성원 행을 표로 그린다. 행을 누르면 오른쪽 상세에 그 사람이 열린다.
+ * 관리 › 구성원 화면(AdminMembersPage)이 쓴다.
+ */
 export function MemberTable({ list, counts, filter, onFilter, q, onQuery, selectedId, onSelect, conflictIds = [] }: Props) {
   return (
     <Card className={s.tableCard}>
@@ -93,7 +101,7 @@ export function MemberTable({ list, counts, filter, onFilter, q, onQuery, select
   )
 }
 
-/** 목록의 상태 칸: 졸업 → 휴학 → 잠김 → 비활성 → 재실 순으로 하나만 */
+/** 목록 상태 칸에 졸업 → 휴학 → 잠김 → 비활성 → 재실 순으로 먼저 맞는 배지 하나만 그린다. */
 function MemberStateBadge({ member: m }: { member: AdminRow }) {
   if (m.graduated) return <StateBadge tone="off">졸업</StateBadge>
   if (m.onLeave) return <StateBadge tone="warn">휴학</StateBadge>

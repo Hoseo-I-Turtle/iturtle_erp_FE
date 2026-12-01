@@ -13,16 +13,20 @@ import { DeletedProjects } from './create/DeletedProjects'
 import { ProjectCreateModal } from './create/ProjectCreateModal'
 import s from './ProjectListPage.module.css'
 
-/** 'ALL' 또는 공통코드 PROJECT_CATEGORY 코드 (실서버는 화면 기본 4개 밖의 코드도 온다) */
+// @jemin6372 @gaeul2854
+/** 프로젝트 목록의 분류 필터 값이다. 'ALL' 또는 공통코드 PROJECT_CATEGORY 코드이며 화면 기본 4개 밖의 코드도 온다. */
 type Cat = string
 
+/**
+ * 프로젝트 목록 화면이다. 분류 · 내 프로젝트 · 진행 중 · 보관 필터로 카드를 보여 준다.
+ * 권한에 따라 새로 만들기 창(?new=1 로도 열림)과 복구를 허용한다.
+ */
 export function ProjectListPage() {
   const [cat, setCat] = useState<Cat>('ALL')
   const [mine, setMine] = useState(false)
   const [activeOnly, setActiveOnly] = useState(false)
   const [archived, setArchived] = useState(false)
   const [creating, setCreating] = useState(false)
-  // 헤더 '새로 만들기' 메뉴는 /projects?new=1 로 보낸다 → 창을 열고 주소에서 new 를 지운다
   const [params, setParams] = useSearchParams()
   const requested = params.get('new') === '1'
   if (requested && !creating) setCreating(true)
@@ -32,18 +36,14 @@ export function ProjectListPage() {
     next.delete('new')
     setParams(next, { replace: true })
   }, [requested, params, setParams])
-  // 목업은 roles 가 null (역할을 따지지 않는다), 실서버에서 내 정보를 받기 전에는 빈 역할로 본다
   const me = useMe().data
   const roles = me === undefined ? [] : (me?.roles ?? null)
   const canCreate = roles == null || roles.includes('project-create')
   const canRestore = roles == null || roles.includes('project-manage')
 
-  // 실서버는 조건을 서버가 거르고 탭 숫자(categoryCounts)도 서버가 센다. 목업은 화면이 거른다.
   const listFilter: ProjectListFilter = { category: cat, mine, activeOnly, archived }
   const res = useProjectList(listFilter)
-  // 목록 끝에 닿으면 같은 조건의 다음 페이지를 이어 붙인다
   const more = useLoadMore(res, res.data?.hasNext, (d) => fetchMoreProjects(listFilter, d))
-  // 다시 불러오는 동안에도 탭 숫자는 앞의 값을 보여 준다
   const count = (c: Cat) => res.data?.counts[c] ?? 0
   const filter = (all: Project[]) =>
     all.filter(
@@ -53,7 +53,6 @@ export function ProjectListPage() {
         (!activeOnly || p.status === 'ACTIVE' || p.status === 'PREPARING'),
     )
 
-  // 탭: 서버 개수(categoryCounts)에 나온 카테고리 + 기본 카테고리. 고른 탭은 개수가 0이 되어도 남긴다
   const known = res.data?.categories ?? Object.keys(PROJECT_CATEGORY_NAME).map((code) => ({ code, name: projectCategoryName(code) }))
   const cats = [
     { code: 'ALL', name: '전체' },
@@ -126,6 +125,7 @@ export function ProjectListPage() {
   )
 }
 
+/** 켜짐/꺼짐을 체크 표시로 보여 주는 필터 토글 버튼을 그린다. */
 function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
   return (
     <button type="button" className={on ? `${s.toggle} ${s.toggleOn}` : s.toggle} onClick={onClick} aria-pressed={on}>
@@ -135,6 +135,7 @@ function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; c
   )
 }
 
+/** 프로젝트 카드(분류 · 키 · 공개 여부 · 다음 마일스톤 진행률 등)를 홈 링크로 그린다. */
 function ProjectCard({ p }: { p: Project }) {
   const pct = Math.round((p.nextMilestone?.ratio ?? 0) * 100)
   return (

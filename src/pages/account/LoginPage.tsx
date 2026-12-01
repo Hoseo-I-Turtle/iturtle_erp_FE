@@ -9,10 +9,8 @@ import { loginAction, PASSWORD_PATH, submitBackendForm } from '../../api/client'
 import { PasswordInput } from './PasswordInput'
 import s from './auth.module.css'
 
-/**
- * 주소 파라미터에 따라 카드 위에 안내 하나만 보여 준다. 백엔드가 붙여 보내는 값:
- * ?error (LoginFailureHandler) · ?logout (로그아웃, SSO 로그아웃) · ?expired (관리자가 끊은 세션 / 프론트가 본 401)
- */
+// @jemin6372 @gaeul2854
+/** 주소 파라미터(?error · ?logout · ?expired)에 따라 로그인 카드 위에 안내 하나를 보여 준다. */
 function StateBanner({ params }: { params: URLSearchParams }) {
   if (params.has('error'))
     return (
@@ -35,12 +33,7 @@ function StateBanner({ params }: { params: URLSearchParams }) {
   return null
 }
 
-/**
- * 로그인. 실서버는 진짜 HTML 폼(POST /login, loginId · password · _csrf)을 브라우저가 직접 낸다.
- * 그래야 백엔드의 리다이렉트를 브라우저가 따라간다:
- * 성공 → 멈춰 둔 요청(예: Vault · Jenkins · Penpot · MCP 의 /oauth2/authorize) 또는 /,
- * 임시 비밀번호 → /account/password, 실패 → /login?error.
- */
+/** 로그인 화면. 실서버는 진짜 HTML 폼(POST /login)을 브라우저가 직접 내서 백엔드 리다이렉트(멈춰 둔 SSO 요청 · 비밀번호 변경 등)를 따라가게 한다. */
 export function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -60,10 +53,8 @@ export function LoginPage() {
       } catch {
         setBusy(false)
       }
-      // 페이지가 바뀌므로 busy 는 그대로 둔다
       return
     }
-    // 목업: 비밀번호가 'temp' 로 시작하면 임시 비밀번호로 로그인한 것으로 본다
     navigate(password.startsWith('temp') ? PASSWORD_PATH : '/', { replace: true, state: { forced: password.startsWith('temp') } })
   }
 
@@ -77,7 +68,6 @@ export function LoginPage() {
           로그인 ID
           <span className={params.has('error') ? `${s.inputWrap} ${s.invalid}` : s.inputWrap}>
             <User size={18} />
-            {/* 파라미터 이름은 AuthSecurityConfig.LOGIN_ID_PARAMETER (loginId) */}
             <input name="loginId" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoComplete="username" required autoFocus />
           </span>
         </label>
