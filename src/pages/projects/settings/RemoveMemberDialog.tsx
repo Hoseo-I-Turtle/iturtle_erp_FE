@@ -7,23 +7,25 @@ import s from './panels.module.css'
 
 const STATUS_NAME: Record<string, string> = { TODO: '할 일', IN_PROGRESS: '진행 중', REVIEW: '검토' }
 
+// @jemin6372
+/** 참여자 빼기 확인창이 받는 대상 · 넘겨받을 후보 · 취소/확인 동작 · 처리 중 상태다. */
 type Props = {
   projectKey: string
   member: { memberId: number; name: string }
-  /** 넘겨받을 수 있는 사람 (목업에서만 쓴다 — 실서버는 서버가 준다) */
   active: { memberId: number; name: string }[]
   onCancel: () => void
-  /** 넘겨받을 사람(null = 담당 없음)과 넘길 작업으로 뺀다 */
   onConfirm: (preview: RemovalPreview, handoverTo: number | null) => void
   busy: boolean
 }
 
-/** 참여자 빼기 확인: 끝나지 않은 담당 작업을 보여 주고 넘겨받을 사람을 고른다 (기본: 담당 없음) */
+/**
+ * 빼려는 참여자의 끝나지 않은 담당 작업을 보여 주고 넘겨받을 사람(기본: 담당 없음)을 골라 확인한다.
+ * 참여자 패널이 연다.
+ */
 export function RemoveMemberDialog({ projectKey, member, active, onCancel, onConfirm, busy }: Props) {
   const [preview, setPreview] = useState<RemovalPreview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [to, setTo] = useState<string>('')
-  // 목업에서만 쓰는 후보 — 처음 연 때의 목록으로 고정한다 (렌더마다 새 배열이라 다시 부르지 않게)
   const [mockActive] = useState(active)
 
   useEffect(() => {

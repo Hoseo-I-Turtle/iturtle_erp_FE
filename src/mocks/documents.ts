@@ -1,4 +1,5 @@
-// 자료실 목업 — 필드 이름은 docs/api/40-document-file.md 의 DocumentSummary 를 따른다
+// @jemin6372 @gaeul2854
+/** 자료실 카테고리 코드. */
 export type DocumentCategory = 'PAPER' | 'SLIDE' | 'DEV_DOC' | 'DATA' | 'FORM' | 'QNA' | 'FREE'
 
 export const CATEGORY_NAME: Record<DocumentCategory, string> = {
@@ -11,17 +12,16 @@ export const CATEGORY_NAME: Record<DocumentCategory, string> = {
   FREE: '자유',
 }
 
+/** 자료실 목록 자료 한 건(DocumentSummary 필드 이름을 따른다). */
 export type DocumentSummary = {
   documentId: number
   categoryCode: DocumentCategory
   title: string
   author: string
   ago: string
-  /** 정렬용 (작을수록 최신) */
   ageMinutes: number
   project: { projectKey: string; name: string } | null
   visibility: 'LAB' | 'PROJECT_MEMBERS' | 'PRIVATE'
-  /** 폴더 경로 ("상위 / 하위", 폴더 밖이면 없음) */
   folderPath?: string | null
   tags: string[]
   fileTypes: string[]
@@ -41,6 +41,7 @@ export const categoryCounts: Record<DocumentCategory, number> = {
   FREE: 12,
 }
 
+/** 목업 자료의 프로젝트 참조를 만든다. */
 const p = (projectKey: string, name: string) => ({ projectKey, name })
 
 export const documents: DocumentSummary[] = [

@@ -12,18 +12,29 @@ const SERVICE_ICON: Record<ServiceCode, LucideIcon> = {
   PENPOT: Image,
 }
 
+// @jemin6372 @gaeul2854
+/**
+ * 연동 서비스 코드(GitHub · Jenkins · Vault · Penpot)에 맞는 아이콘을 그린다.
+ * 프로젝트 목록 · 만들기 창 · 연동 서비스 · 링크 패널이 쓴다.
+ */
 export function ServiceIcon({ code, size = 16, className }: { code: ServiceCode; size?: number; className?: string }) {
   const Icon = SERVICE_ICON[code]
   return <Icon size={size} className={className} aria-label={code} />
 }
 
-/** 프로젝트 상태 칩. 서버의 ON_HOLD(보류) 도 받는다 */
+/**
+ * 프로젝트 상태 칩을 그린다. 서버의 ON_HOLD(보류)도 받는다.
+ * 프로젝트 홈 · 목록이 쓴다.
+ */
 export function StatusChip({ status }: { status: ProjectStatusLive }) {
   const cls = status === 'ACTIVE' ? s.active : status === 'PREPARING' || status === 'ON_HOLD' ? s.prep : s.done
   return <span className={`${s.status} ${cls}`}>{PROJECT_STATUS_LABEL[status] ?? status}</span>
 }
 
-/** 참여자가 맡은 일 태그 (ERP-14). 권한과 상관없는 표시용 */
+/**
+ * 참여자가 맡은 일 태그(ERP-14)를 칩으로 보여 준다. 권한과 상관없는 표시용이다.
+ * 회의록 쓰기 · 프로젝트 홈 · 주간 보고가 쓴다.
+ */
 export function MemberTags({ tags }: { tags: string[] | undefined }) {
   if (!tags || tags.length === 0) return null
   return (
@@ -38,8 +49,8 @@ export function MemberTags({ tags }: { tags: string[] | undefined }) {
 }
 
 /**
- * 맡은 일 태그 고치기: 칩 + 입력 (Enter · 쉼표로 더하기, 자동 완성은 그 프로젝트에서 쓰는 태그).
- * 바뀔 때마다 onSave 를 부른다 (서버는 통째로 바꿈). 5개 · 20자.
+ * 맡은 일 태그를 칩과 입력(Enter · 쉼표로 더하기, 그 프로젝트 태그 자동 완성)으로 고친다.
+ * 바뀔 때마다 onSave 로 통째로 저장한다(5개 · 20자). 참여자 패널이 쓴다.
  */
 export function TagEditor({ tags, suggestions, disabled, onSave }: {
   tags: string[]

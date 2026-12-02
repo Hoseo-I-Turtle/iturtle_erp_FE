@@ -23,7 +23,11 @@ import s from './ProjectCreateModal.module.css'
 const STEPS = ['기본 정보', '참여자', '연동 서비스'] as const
 const NAME_MAX = 50
 
-/** 프로젝트 만들기 (디자인: 06 Screens · 추가 › 프로젝트 만들기 · 연동 서비스). 3단계 */
+// @jemin6372 @gaeul2854
+/**
+ * 새 프로젝트를 기본 정보 · 참여자 · 연동 서비스 3단계로 만드는 모달을 띄운다.
+ * 프로젝트 목록 화면이 연다.
+ */
 export function ProjectCreateModal({ onClose }: { onClose: () => void }) {
   const options = useCreateOptions()
   return (
@@ -35,6 +39,7 @@ export function ProjectCreateModal({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** 만들기 선택지의 첫 분류로 채운 빈 프로젝트 초안을 만든다. */
 const emptyDraft = (o: CreateOptions): ProjectDraft => ({
   categoryCode: o.categories[0]?.code ?? 'DEV',
   name: '',
@@ -49,6 +54,10 @@ const emptyDraft = (o: CreateOptions): ProjectDraft => ({
   links: [],
 })
 
+/**
+ * 단계를 넘기며 초안을 채우고, 이름에서 키를 제안 · 서버에 키 중복을 확인한 뒤 프로젝트를 만든다.
+ * 만든 뒤 연결 일부가 실패하면 경고를 남기고, 아니면 새 프로젝트로 옮긴다.
+ */
 function CreateForm({ o, onClose }: { o: CreateOptions; onClose: () => void }) {
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
@@ -60,10 +69,8 @@ function CreateForm({ o, onClose }: { o: CreateOptions; onClose: () => void }) {
   const [done, setDone] = useState<{ key: string; warnings: string[] } | null>(null)
   const set = (p: Partial<ProjectDraft>) => setD((x) => ({ ...x, ...p }))
 
-  // 이름을 바꾸면 키를 제안한다 (사용자가 키를 손대기 전까지)
   const setName = (name: string) => set(keyTouched ? { name } : { name, projectKey: suggestKey(name) })
 
-  // 키 확인 (형식은 바로, 쓴 적 있는지는 잠깐 쉬었다가 서버에)
   const formatOk = KEY_PATTERN.test(d.projectKey)
   useEffect(() => {
     const key = d.projectKey
@@ -93,14 +100,12 @@ function CreateForm({ o, onClose }: { o: CreateOptions; onClose: () => void }) {
     whenLive(() => createProject(d))
       .then((r) => {
         const key = r?.projectKey ?? d.projectKey
-        // 프로젝트는 만들어졌고 연결 일부가 실패했으면 창에 남겨 알려 준다
         if (r && r.warnings.length) return setDone({ key, warnings: r.warnings })
         onClose()
         navigate(`/projects/${key}`)
       })
       .catch((e: unknown) => {
         setError(errText(e, '만들지 못했어요. 잠시 뒤 다시 해 주세요.'))
-        // 키 문제면 첫 단계로
         if (e instanceof Error && /키/.test(e.message)) setStep(0)
       })
       .finally(() => setSaving(false))
@@ -180,8 +185,10 @@ function CreateForm({ o, onClose }: { o: CreateOptions; onClose: () => void }) {
   )
 }
 
+/** 각 단계 화면이 받는 선택지 · 초안 · 초안 고치기 함수 묶음이다. */
 type StepProps = { o: CreateOptions; d: ProjectDraft; set: (p: Partial<ProjectDraft>) => void }
 
+/** 분류 · 이름 · 키 · 설명 · 기간 · 공개 범위를 입력받고 키 사용 가능 여부와 기간 오류를 알려 준다. */
 function BasicStep({
   o,
   d,
@@ -277,6 +284,7 @@ function BasicStep({
   )
 }
 
+/** 공개 범위 하나를 아이콘 · 제목 · 설명으로 보여 주는 고르기 버튼을 그린다. */
 function VisibilityCard({ on, icon, title, desc, onClick }: { on: boolean; icon: ReactNode; title: string; desc: string; onClick: () => void }) {
   return (
     <button type="button" className={on ? `${s.option} ${s.optionOn}` : s.option} onClick={onClick} aria-pressed={on}>
@@ -289,6 +297,7 @@ function VisibilityCard({ on, icon, title, desc, onClick }: { on: boolean; icon:
   )
 }
 
+/** 구성원을 이름으로 찾아 참여자로 넣고 빼며, 넣은 사람의 역할(관리자 · 멤버)을 바꾼다. */
 function MembersStep({ o, d, set }: StepProps) {
   const [q, setQ] = useState('')
   const picked = new Set(d.members.map((m) => m.memberId))
@@ -349,6 +358,7 @@ const LINK_SERVICES: { service: LinkDraft['service']; name: string; placeholder:
   { service: 'PENPOT', name: 'Penpot', placeholder: 'https://penpot.iturtle.win/#/workspace?…' },
 ]
 
+/** Vault · 젠킨스 권한 스위치와 서비스별 연결 주소(이름 · URL) 줄을 더하고 고치고 지운다. */
 function ServicesStep({ d, set }: Pick<StepProps, 'd' | 'set'>) {
   const linksOf = (svc: LinkDraft['service']) => d.links.filter((l) => l.service === svc)
   const updateLink = (i: number, p: Partial<LinkDraft>) => set({ links: d.links.map((l, j) => (j === i ? { ...l, ...p } : l)) })

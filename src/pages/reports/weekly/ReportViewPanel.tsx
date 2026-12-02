@@ -11,9 +11,10 @@ import { SectionCard } from './SectionCard'
 import { SectionComments } from './SectionComments'
 import s from '../WeeklyReportPage.module.css'
 
+// @jemin6372
 /**
- * 남의 보고 한 장 (구성원별 보고에서 펼침): 프로젝트 칸(+ 그 주 작업 · GitHub 활동, ERP-39) · 공통 메모 · 확인 버튼 · 칸 코멘트.
- * 확인은 report-review — 자기 보고면 버튼을 막고 이유를 보여 준다 (P245, 자기 승인 막기).
+ * 구성원별 보고에서 펼친 남의 보고 한 장을 불러와 보여 주고 확인(report-review)을 처리한다.
+ * 자기 보고면 확인 버튼을 막고 이유를 보여 준다. 제출 목록이 쓴다.
  */
 export function ReportViewPanel({ reportId }: { reportId: number }) {
   const report = useReportView(reportId)
@@ -40,7 +41,7 @@ export function ReportViewPanel({ reportId }: { reportId: number }) {
   )
 }
 
-/** 읽어 온 보고 — 작성자 · 주를 알아야 GitHub 활동(WR-6)을 부를 수 있어 따로 둔다 */
+/** 읽어 온 보고의 작성자 · 주로 GitHub 활동을 불러와 프로젝트 칸 · 공통 메모 · 확인 버튼 · 칸 코멘트를 그린다. */
 function ReportBody({ r, busy, error, onConfirm }: { r: ReportView; busy: boolean; error: string; onConfirm: () => void }) {
   const me = useMe().data
   const gh = useGithubActivity(r.weekStartOn, r.memberId)

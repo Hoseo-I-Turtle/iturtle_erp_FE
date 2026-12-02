@@ -13,10 +13,15 @@ import { ResultGrid } from './poll/ResultGrid'
 import { pad, type PollWindow } from './poll/time'
 import s from './SchedulePollPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** API 오류면 서버 메시지를, 아니면 대신할 문구를 돌려준다. */
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
-/** 칠한 뒤 이만큼 손을 떼면 저장한다 */
 const SAVE_DELAY = 800
 
+/**
+ * 모임 날짜 정하기 화면이다. 주소의 id 로 모임 투표를 불러와 본문을 그린다.
+ * 라우터(App)가 둔다.
+ */
 export function SchedulePollPage() {
   const { id } = useParams()
   const poll = useMeetingPoll(id)
@@ -30,6 +35,7 @@ export function SchedulePollPage() {
   )
 }
 
+/** 내 가능 시간 칠하기 · 전체 결과 · 추천 시간대와 확정 · 미응답자 알림을 한 화면에 그린다. 칠한 응답은 800ms 동안 바뀌지 않으면 저장하고, 실패하면 저장된 값으로 되돌린다. */
 function PollBody({ poll, reload }: { poll: PollView; reload: () => void }) {
   const ME = poll.meName
   const [mine, setMine] = useState(() => new Set(poll.myAvailability))
@@ -39,12 +45,10 @@ function PollBody({ poll, reload }: { poll: PollView; reload: () => void }) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [error, setError] = useState('')
 
-  // 확정 · 취소됐거나 마감이 지나면 응답을 바꿀 수 없다 (MP-4 CL014 · CL015)
   const canRespond = poll.iAmTarget && poll.status === 'OPEN' && !poll.closed
   const durationHours = poll.durationSlots * poll.slotHours
   const slotLabel = poll.slotHours >= 1 ? `${poll.slotHours}시간 칸` : `${Math.round(poll.slotHours * 60)}분 칸`
 
-  /* ---- 끌어서 칠하기 ---- */
   const paintMode = useRef<boolean | null>(null)
   useEffect(() => {
     const stop = () => (paintMode.current = null)
@@ -62,7 +66,6 @@ function PollBody({ poll, reload }: { poll: PollView; reload: () => void }) {
     })
   }
 
-  /* ---- 내 응답 저장 (MP-4, 실서버만 · 칠하기를 멈추면) ---- */
   const savedRef = useRef(mine)
   useEffect(() => {
     if (getDataMode() !== 'live' || mine === savedRef.current) return
@@ -84,7 +87,6 @@ function PollBody({ poll, reload }: { poll: PollView; reload: () => void }) {
     return () => window.clearTimeout(timer)
   }, [mine, poll])
 
-  /* ---- 집계 ---- */
   const people = useMemo(
     () =>
       [...poll.others, ...(poll.iAmTarget ? [{ name: ME, role: '', availability: [...mine] }] : [])].map((p) => ({
@@ -117,7 +119,6 @@ function PollBody({ poll, reload }: { poll: PollView; reload: () => void }) {
   const chosen = windows[Math.min(pick, windows.length - 1)]
   const highlighted = new Set(chosen?.keys)
 
-  // 서버에서 이미 확정된 시간
   const confirmedKey = confirmed ? confirmed.keys[0] : poll.confirmedKey
   const confirmedLabel = (() => {
     if (!confirmedKey) return null
@@ -184,12 +185,10 @@ function PollBody({ poll, reload }: { poll: PollView; reload: () => void }) {
           )}
 
           <div className={s.grids}>
-            {/* 내 응답 */}
             {poll.iAmTarget && (
               <MyAvailabilityGrid poll={poll} mine={mine} canRespond={canRespond} saveState={saveState} paintModeRef={paintMode} paint={paint} />
             )}
 
-            {/* 전체 결과 */}
             <ResultGrid poll={poll} people={people} respondents={respondents} total={total} highlighted={highlighted} />
           </div>
 

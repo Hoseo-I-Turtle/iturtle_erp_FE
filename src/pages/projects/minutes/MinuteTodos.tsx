@@ -4,16 +4,20 @@ import { Avatar, Button, Checkbox } from '../../../components/ui'
 import type { Minute } from '../../../mocks/minutes'
 import s from '../MinutesPage.module.css'
 
+// @jemin6372
+/** 할 일 카드가 받는 회의록 · 프로젝트 키 · 고른 할 일 · 작업 만들기 동작이다. */
 type Props = {
   m: Minute
   projectKey: string
-  /** 작업으로 만들 할 일 */
   selected: number[]
   onSelected: (ids: number[]) => void
   onMakeTasks: () => void
 }
 
-/** 할 일: 골라서 작업으로 만들기 (이미 만든 것은 작업 링크) */
+/**
+ * 회의록 할 일을 골라 작업으로 만들게 하고, 이미 작업이 된 할 일은 작업 링크로 보여 준다.
+ * 회의록 화면이 쓴다.
+ */
 export function MinuteTodos({ m, projectKey, selected, onSelected, onMakeTasks }: Props) {
   return (
     <div className={s.todos}>

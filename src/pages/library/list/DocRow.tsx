@@ -13,7 +13,11 @@ const EXT_COLOR: Record<string, string> = {
 }
 const EXT_LABEL: Record<string, string> = { pptx: 'PPT', docx: 'DOC' }
 
-/** 자료 한 줄: 파일 형식 · 제목 · 카테고리 · 태그 · 공개 범위 · 작성자 · 댓글 */
+// @jemin6372
+/**
+ * 자료 한 줄(파일 형식 · 제목 · 카테고리 · 태그 · 공개 범위 · 작성자 · 댓글)을 그리고, 태그를 누르면 그 태그로 거른다.
+ * LibraryPage 목록이 쓴다.
+ */
 export function DocRow({ d, onTag }: { d: LibraryDocument; onTag: (t: string) => void }) {
   const ext = d.fileTypes[0]
   return (
@@ -56,7 +60,6 @@ export function DocRow({ d, onTag }: { d: LibraryDocument; onTag: (t: string) =>
         <MessageCircle size={14} />
         {d.commentCount}
       </span>
-      {/* 백엔드 DocumentSummaryResponse 에 파일 publicId 가 없어 목록에서 바로 내려받을 수 없다. 상세(D-3 files[].latest.file)에서 받는다 */}
       <button type="button" className={s.dl} aria-label="내려받기">
         <Download size={18} />
       </button>

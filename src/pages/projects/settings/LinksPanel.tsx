@@ -23,9 +23,14 @@ import { ServiceIcon } from '../common'
 import s from './panels.module.css'
 import l from './LinksPanel.module.css'
 
+// @jemin6372
+/** 연동 서비스 패널이 받는 프로젝트 설정이다. */
 type Props = { settings: ProjectSettings }
 
-/** 설정 › 연동 서비스 (P-11 ~ P-14): 서비스별 묶음으로 링크를 더하고 고치고 순서를 바꾸고 지운다. 프로젝트 관리자만 */
+/**
+ * 프로젝트 개요에 보일 연동 서비스 링크를 불러와 관리하는 패널을 그린다. 보관 중이거나 관리자가 아니면 읽기만 한다.
+ * 프로젝트 설정 화면이 쓴다.
+ */
 export function LinksPanel({ settings }: Props) {
   const links = useProjectLinks(settings.projectKey)
   const readOnly = settings.status === 'ARCHIVED' || !settings.canManage
@@ -44,6 +49,7 @@ export function LinksPanel({ settings }: Props) {
   )
 }
 
+/** 링크 목록 본문이 받는 프로젝트 키 · 링크 목록 · 읽기 전용 여부 · 목록 바꾸기 · 다시 읽기 동작이다. */
 type BodyProps = {
   projectKey: string
   list: ManagedLink[]
@@ -52,6 +58,10 @@ type BodyProps = {
   reload: () => void
 }
 
+/**
+ * 링크를 서비스별로 묶어 보여 주고 더하기 · 고치기 · 순서 바꾸기 · 지우기를 한다.
+ * 실서버면 저장 뒤 다시 읽고, 목업이면 화면 값만 바꾼다.
+ */
 function LinksBody({ projectKey, list, readOnly, setList, reload }: BodyProps) {
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
@@ -60,7 +70,6 @@ function LinksBody({ projectKey, list, readOnly, setList, reload }: BodyProps) {
   const [error, setError] = useState<string | null>(null)
   const groups = groupLinks(list)
 
-  /** 실서버면 부르고 다시 읽고, 목업이면 화면 값만 바꾼다 */
   const run = (call: () => Promise<unknown>, local: () => void, after?: () => void) => {
     setBusy(true)
     setError(null)
@@ -176,8 +185,10 @@ function LinksBody({ projectKey, list, readOnly, setList, reload }: BodyProps) {
   )
 }
 
+/** 링크 입력 폼이 받는 초기값 · 서비스 고정 여부 · 저장 중 상태 · 취소/저장 동작이다. */
 type FormProps = { initial: LinkInput; lockService?: boolean; busy: boolean; onCancel: () => void; onSubmit: (v: LinkInput) => void }
 
+/** 링크 서비스 · 주소 · 표시 이름 · 설명을 입력받고 길이 제한을 넘지 않을 때만 저장한다. */
 function LinkForm({ initial, lockService, busy, onCancel, onSubmit }: FormProps) {
   const [v, setV] = useState<LinkInput>(initial)
   const set = (p: Partial<LinkInput>) => setV((prev) => ({ ...prev, ...p }))

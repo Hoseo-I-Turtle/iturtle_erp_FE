@@ -1,4 +1,3 @@
-// 거래 적기 · 고치기 창과 거래 상세 창 (ERP-44)
 import { useRef, useState } from 'react'
 import { Check, History, Paperclip, Pencil, Receipt, Trash2, Undo2, Upload, X } from 'lucide-react'
 import { Button, Chip, Loadable, Modal, Note, Segmented, Select } from '../../components/ui'
@@ -31,10 +30,11 @@ import s from './LedgerPage.module.css'
 
 const MAX_RECEIPTS = 10
 
+// @jemin6372
+/** 거래 창에서 올리는 영수증 한 개의 이름 · 크기 · 올림 상태를 담는다. */
 type Attachment = { key: string; name: string; size: number; publicId?: string; state: 'uploading' | 'done' | 'failed' }
 
-// ─────────────── 거래 적기 · 고치기 ───────────────
-
+/** 거래 적기 · 고치기 창이 받는 값(장부 · 분류 목록 · 고칠 거래 · 닫기 · 저장 뒤 콜백)을 정한다. */
 type EntryFormProps = {
   bookId: number
   categories: string[]
@@ -43,6 +43,10 @@ type EntryFormProps = {
   onSaved: (detail: LedgerEntryDetail) => void
 }
 
+/**
+ * 거래를 새로 적거나 고치는 창을 그린다. 영수증을 바로 올리고, 저장하면 받은 거래 상세를 넘긴다.
+ * LedgerPage 가 거래 추가 · 고치기 때 연다.
+ */
 export function EntryFormModal({ bookId, categories, editing, onClose, onSaved }: EntryFormProps) {
   const live = getDataMode() === 'live'
   const people = useLedgerMembers()
@@ -54,7 +58,6 @@ export function EntryFormModal({ bookId, categories, editing, onClose, onSaved }
   const [memo, setMemo] = useState(editing?.memo ?? '')
   const [memberId, setMemberId] = useState(editing?.member ? String(editing.member.memberId) : '')
   const [paidFrom, setPaidFrom] = useState<PaidFrom>(editing?.paidFrom ?? 'ACCOUNT')
-  // 비면 나 (고칠 때는 원래 사람)
   const [paidBy, setPaidBy] = useState(editing?.paidBy ? String(editing.paidBy.memberId) : '')
   const [files, setFiles] = useState<Attachment[]>(
     (editing?.receipts ?? []).map((r) => ({ key: r.publicId, name: r.name, size: r.size, publicId: r.publicId, state: 'done' })),
@@ -72,7 +75,6 @@ export function EntryFormModal({ bookId, categories, editing, onClose, onSaved }
     if (list.length > room) setError(`영수증은 ${MAX_RECEIPTS}개까지예요.`)
     for (const file of Array.from(list).slice(0, Math.max(room, 0))) {
       const key = `${file.name}-${file.size}-${Date.now()}-${Math.random()}`
-      // 목업 모드는 올리지 않고 이름만 붙인다
       setFiles((p) => [...p, { key, name: file.name, size: file.size, state: live ? 'uploading' : 'done', publicId: live ? undefined : `mock-${file.name}` }])
       if (!live) continue
       try {
@@ -103,7 +105,6 @@ export function EntryFormModal({ bookId, categories, editing, onClose, onSaved }
       memo: memo.trim(),
       memberId: memberId ? Number(memberId) : null,
       paidFrom: kind === 'EXPENSE' ? paidFrom : 'ACCOUNT',
-      // '나' 는 내 ID 를 그대로 보낸다 (비워 보내면 고칠 때 서버가 원래 낸 사람을 그대로 둔다)
       paidBy: isMember ? (paidBy ? Number(paidBy) : (people.meId ?? null)) : null,
       attachmentFileIds: files.filter((f) => f.state === 'done' && f.publicId).map((f) => f.publicId as string),
       version: editing?.version,
@@ -249,17 +250,19 @@ export function EntryFormModal({ bookId, categories, editing, onClose, onSaved }
   )
 }
 
-// ─────────────── 거래 상세 ───────────────
-
+/** 거래 상세 창이 받는 값(거래 · 장부 · 닫기 · 바뀐 뒤 · 고치기 콜백)을 정한다. */
 type DetailProps = {
   entryId: number
   book: LedgerBook
   onClose: () => void
-  /** 지우기 · 돌려줌 뒤 (목록 · 요약 다시 불러오기) */
   onChanged: () => void
   onEdit: (entry: LedgerEntry) => void
 }
 
+/**
+ * 거래 하나를 불러와 상세 창으로 보여 준다. 지우기 · 돌려줌 뒤 상세를 바꾸고 목록을 다시 부르게 한다.
+ * LedgerPage 가 거래 표에서 줄을 누르면 연다.
+ */
 export function EntryDetailModal({ entryId, book, onClose, onChanged, onEdit }: DetailProps) {
   const detail = useLedgerEntry(entryId)
   return (
@@ -281,6 +284,7 @@ export function EntryDetailModal({ entryId, book, onClose, onChanged, onEdit }: 
   )
 }
 
+/** 거래 내용 · 영수증 · 이전 모습을 보여 주고 고치기 · 지우기(사유) · 돌려줌(날짜) 동작을 처리한다. */
 function EntryDetailBody({
   d,
   book,
@@ -466,12 +470,14 @@ function EntryDetailBody({
   )
 }
 
+/** 구성원이 먼저 낸 거래에 돌려받을 돈 · 돌려줌 표를 붙이고, 해당 없으면 아무것도 그리지 않는다. */
 export function ReimburseChip({ entry: e }: { entry: LedgerEntry }) {
   if (e.reimbursement === 'PENDING') return <Chip tone="warning">돌려받을 돈</Chip>
   if (e.reimbursement === 'DONE') return <Chip tone="tint">돌려줌</Chip>
   return null
 }
 
+/** 거래 기록 한 판(버전)의 동작 · 금액 · 낸 사람 · 바꾼 사람을 한 줄로 보여 준다. */
 function VersionRow({ v, nameOf }: { v: LedgerVersion; nameOf: (id: unknown) => string }) {
   const snap = v.snapshot
   const kind = snap.kind === 'INCOME' || snap.kind === 'EXPENSE' ? KIND_LABEL[snap.kind] : String(snap.kind ?? '')

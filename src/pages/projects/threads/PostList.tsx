@@ -4,8 +4,11 @@ import { Avatar } from '../../../components/ui'
 import type { ThreadPostView } from '../../../api/content'
 import s from '../ThreadPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** 글 본문에서 코드 블록을 빼고 앞뒤 공백을 다듬어 목록 미리보기 글로 쓴다. */
 const firstLine = (p: ThreadPostView) => p.body.replace(/```[\s\S]*?```/g, '').trim()
 
+/** 글 목록이 받는 전체 수 · 글 · 고정 글만 보기 토글 · 고른 글 · 목록 끝에 붙일 표시다. */
 type Props = {
   total: number
   posts: ThreadPostView[]
@@ -13,11 +16,13 @@ type Props = {
   onTogglePinnedOnly: () => void
   selectedId: number | undefined
   onSelect: (postId: number) => void
-  /** 목록 맨 아래에 붙일 것 (무한 스크롤의 끝 표시) */
   footer?: ReactNode
 }
 
-/** 전체 글 목록 (고정 글만 보기 토글) */
+/**
+ * 스레드 글 목록을 그리고 고정 글만 보기를 켜고 끄며, 누른 글을 고른다.
+ * 스레드 화면이 쓴다.
+ */
 export function PostList({ total, posts, pinnedOnly, onTogglePinnedOnly, selectedId, onSelect, footer }: Props) {
   return (
     <>

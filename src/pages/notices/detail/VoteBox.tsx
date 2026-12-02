@@ -6,19 +6,22 @@ import { whenLive } from '../../../api/useResource'
 import { putMyVote, type VoteOptionView, type VoteView } from '../../../api/communication'
 import s from '../NoticeDetailPage.module.css'
 
+// @jemin6372
+/** API 오류면 서버 메시지를, 아니면 대신할 문구를 돌려준다. */
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
-/** 공지 안 투표: 고르기 · 결과 · 선택 바꾸기 */
+/**
+ * 공지 안 투표를 그린다. 선택지를 고르고 내 표를 저장하며, 결과를 보여 주고 선택을 바꿀 수 있게 한다.
+ * NoticeDetailPage 가 투표가 있는 공지에서 쓴다.
+ */
 export function VoteBox({ noticeId, vote: initial, meName }: { noticeId: number; vote: VoteView; meName: string }) {
   const [vote, setVote] = useState(initial)
   const [options, setOptions] = useState(initial.options)
-  // 투표 안 했고 아직 할 수 있으면 바로 고르는 상태로 연다
   const [editing, setEditing] = useState(!initial.voted && initial.canVote)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const mineCount = options.filter((o) => o.mine).length
-  // 내가 고른 것이 생기거나 없어지면 참여 인원도 함께 바뀐다
   const participants = vote.participantCount - (vote.voted ? 1 : 0) + (mineCount > 0 ? 1 : 0)
   const counts = options.map((o) => o.count ?? 0)
   const maxVotes = Math.max(...counts)
@@ -108,7 +111,6 @@ export function VoteBox({ noticeId, vote: initial, meName }: { noticeId: number;
             <span className={s.optionTop}>
               <span className={o.mine ? `${s.box} ${s.boxOn}` : s.box}>{o.mine && <Check size={14} strokeWidth={3} />}</span>
               <span className={s.optionLabel}>{o.label}</span>
-              {/* 결과 공개 전이면 숫자가 오지 않는다 */}
               <span className={s.optionCount}>{o.count === null ? '결과 비공개' : `${o.count}명 · ${pct}%`}</span>
             </span>
             {o.count !== null && (

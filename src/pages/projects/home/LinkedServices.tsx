@@ -8,12 +8,13 @@ import type { ServiceCode } from '../../../mocks/projects'
 import { ServiceIcon } from '../common'
 import s from './LinkedServices.module.css'
 
-/** 화면에 보이는 서비스 순서 */
 const ORDER: ServiceCode[] = ['GITHUB', 'JENKINS', 'PENPOT', 'VAULT']
 
+// @jemin6372 @gaeul2854
+/** 서비스 하나와 그 서비스에 연결한 대상들을 한 칸으로 묶은 값이다. */
 type Group = { code: ServiceCode; name: string; myPerm: string | null; items: HomeService[] }
 
-/** 같은 서비스(저장소 둘, 젠킨스 작업 둘 …)는 한 칸에 모은다 */
+/** 같은 서비스에 연결한 대상(저장소 둘, 젠킨스 작업 둘 …)을 서비스별 칸으로 모은다. */
 function groupByService(services: HomeService[]): Group[] {
   const groups = new Map<ServiceCode, Group>()
   for (const sv of services) {
@@ -24,7 +25,10 @@ function groupByService(services: HomeService[]): Group[] {
   return [...groups.values()].sort((a, b) => ORDER.indexOf(a.code) - ORDER.indexOf(b.code))
 }
 
-/** 프로젝트 홈 · 연동 서비스: 서비스마다 칸 하나, 대상(저장소 · 작업 · 파일 · 경로)마다 누르면 새 탭으로 열리는 줄 하나 */
+/**
+ * 프로젝트 홈의 연동 서비스 카드로, 서비스마다 칸 하나 · 대상마다 줄 하나를 그리고 맨 아래에 QA 서버 칸을 붙인다.
+ * 프로젝트 홈 화면이 쓴다.
+ */
 export function LinkedServices({ services, manageTo, projectKey }: { services: HomeService[]; manageTo: string; projectKey: string }) {
   const groups = groupByService(services)
   return (
@@ -50,6 +54,10 @@ export function LinkedServices({ services, manageTo, projectKey }: { services: H
   )
 }
 
+/**
+ * 이 프로젝트가 QA 서버 프로젝트 목록에 있으면 QA 프로젝트 열기 줄을, 아니면 확인 중 · 실패 · 없음 문구를 보이는 칸이다.
+ * 연동 서비스 카드와 연동 서비스 탭 화면이 쓴다.
+ */
 export function QaService({ projectKey }: { projectKey: string }) {
   const projects = useResource(
     'qa-projects',
@@ -76,6 +84,7 @@ export function QaService({ projectKey }: { projectKey: string }) {
   )
 }
 
+/** 연결 대상 하나와 상태를 한 줄로 그리고, 주소가 있으면 줄 전체를 새 탭 링크로 만든다. */
 function ServiceRow({ sv }: { sv: HomeService }) {
   const tone = sv.status.ok === true ? s.ok : sv.status.ok === false ? s.fail : ''
   const body = (
@@ -94,7 +103,6 @@ function ServiceRow({ sv }: { sv: HomeService }) {
       {sv.url && <ChevronRight size={16} className={s.chev} aria-hidden />}
     </>
   )
-  // 주소가 있으면 줄 전체가 그 서비스로 가는 링크, 없으면 그냥 줄
   return sv.url ? (
     <a
       className={`${s.row} ${s.link}`}
@@ -110,6 +118,7 @@ function ServiceRow({ sv }: { sv: HomeService }) {
   )
 }
 
+/** 연결 상태(성공 · 실패)나 서비스 종류(Vault · GitHub)에 맞는 작은 아이콘을 고른다. */
 function StatusIcon({ sv }: { sv: HomeService }) {
   if (sv.status.ok === true) return <Check size={13} />
   if (sv.status.ok === false) return <AlertTriangle size={13} />

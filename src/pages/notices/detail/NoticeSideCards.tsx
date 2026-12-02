@@ -5,9 +5,11 @@ import type { Resource } from '../../../api/useResource'
 import type { NoticeView, OtherNotice } from '../../../api/communication'
 import s from '../NoticeDetailPage.module.css'
 
+// @jemin6372
+/** 공지 읽음 요약(전체 · 읽은 수 · 작성자에게만 오는 안 읽은 명단) 값을 나타낸다. */
 type ReadSummary = NonNullable<NoticeView['read']>
 
-/** 읽음 확인: 비율 막대 · 작성자에게만 내려오는 미확인 명단 */
+/** 읽음 비율 막대와 읽음 · 안 읽음 수를 보여 주고, 작성자에게는 안 읽은 사람 명단도 보여 준다. */
 export function ReadCheckCard({ read }: { read: ReadSummary }) {
   const readPct = read.total ? Math.round((read.readCount / read.total) * 100) : 0
   return (
@@ -37,7 +39,7 @@ export function ReadCheckCard({ read }: { read: ReadSummary }) {
   )
 }
 
-/** 공지 정보 (게시 · 대상 · 기한 등) */
+/** 공지 정보(게시 · 대상 · 기한 등)를 항목 · 값 카드로 보여 준다. */
 export function NoticeInfoCard({ info }: { info: NoticeView['info'] }) {
   return (
     <Card>
@@ -47,7 +49,7 @@ export function NoticeInfoCard({ info }: { info: NoticeView['info'] }) {
   )
 }
 
-/** 다른 공지 몇 개 */
+/** 다른 공지 몇 개를 링크 목록 카드로 보여 준다. */
 export function OtherNoticesCard({ others }: { others: Resource<OtherNotice[]> }) {
   return (
     <Card>

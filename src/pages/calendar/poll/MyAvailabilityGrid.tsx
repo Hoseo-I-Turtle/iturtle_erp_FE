@@ -4,17 +4,21 @@ import { DateRow } from './DateRow'
 import { pad } from './time'
 import s from '../SchedulePollPage.module.css'
 
+// @jemin6372
+/** 내 응답 표가 받는 값이다. 투표 · 내가 칠한 칸 · 응답 가능 여부 · 저장 상태와, 끌어서 칠하는 중인 값 · 칠하기 함수를 담는다. */
 type Props = {
   poll: PollView
   mine: Set<string>
   canRespond: boolean
   saveState: 'idle' | 'saving' | 'saved'
-  /** 끌어서 칠하는 중이면 칠할 값 (true 칠하기 · false 지우기), 아니면 null */
   paintModeRef: MutableRefObject<boolean | null>
   paint: (key: string, value: boolean) => void
 }
 
-/** 내 응답: 가능한 칸을 끌어서 칠한다 (개인 일정 칸은 나만 보임) */
+/**
+ * 내 가능 시간 표를 그린다. 칸을 끌어서 칠하고, 개인 일정이 있는 칸은 나에게만 보인다.
+ * 모임 날짜 정하기 화면(SchedulePollPage)이 쓴다.
+ */
 export function MyAvailabilityGrid({ poll, mine, canRespond, saveState, paintModeRef, paint }: Props) {
   return (
     <div className={s.gridBlock}>

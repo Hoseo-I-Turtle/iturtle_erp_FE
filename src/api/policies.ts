@@ -1,12 +1,14 @@
-// 프로젝트 정책 (ERP-40 · 41) — docs/api/30-project.md 정책 (PL-1 ~ PL-5)
-// 정책 = 정한 규칙 하나와 그 이유. 키는 프로젝트마다 ERP-P12, 연구실 전체 규칙도 ERP 프로젝트에 둔다 (LAB 프로젝트는 없앰, ERP-46).
 import { api } from './client'
 import type { MemberRef, PageResponse } from './types'
 import { useResource } from './useResource'
 import { appendUnique, mergeNext, NOT_PAGED, pagedOf, type Paged } from './useLoadMore'
 
+// @jemin6372 @gaeul2854
+/** 정책 분류: 운영 · 설계 · 작업 흐름 · AI 안내. */
 export type PolicyCategory = 'OPERATION' | 'DESIGN' | 'WORKFLOW' | 'AI_GUIDE'
+/** 정책 상태: 유효 · 검토 필요 · 근거 깨짐 · 내림 · 대체됨. */
 export type PolicyStatus = 'ACTIVE' | 'REVIEW_NEEDED' | 'BROKEN' | 'RETIRED' | 'SUPERSEDED'
+/** 정책이 나온 곳: 대화 · 회의록 · 스레드 · 커밋 · 화면 · 가져오기. */
 export type PolicySource = 'CHAT' | 'MINUTE' | 'THREAD' | 'COMMIT' | 'SCREEN' | 'IMPORT'
 
 export const CATEGORY_LABEL: Record<PolicyCategory, string> = {
@@ -31,28 +33,24 @@ export const SOURCE_LABEL: Record<PolicySource, string> = {
   IMPORT: '가져오기',
 }
 
+/** 정책 근거 종류: 코드 · 테스트 · 마이그레이션. */
 export type EvidenceKind = 'CODE' | 'TEST' | 'MIGRATION'
 
+/** 정책 근거 한 건(코드 위치와 지금 상태). */
 export type PolicyEvidence = {
   raw: string
   currentPath: string | null
   currentSymbol: string | null
-  /** VERIFIED · UNVERIFIED · PENDING */
   verification: string
-  /** OK · REVIEW_NEEDED · BROKEN */
   state: string
-  /** 근거 파일을 바꾼 커밋 sha */
   lastChangeRef: string | null
   kind: EvidenceKind | null
-  /** owner/repo */
   repository: string | null
-  /** CODE 근거의 파일 링크 (경로가 없거나 BROKEN 이면 null) */
   url: string | null
-  /** 근거 파일을 바꾼 커밋의 GitHub 링크 */
   lastChangeUrl: string | null
 }
 
-/** 정형 규칙. 안 쓰는 칸은 null · 빈 목록 */
+/** 정책의 정형 규칙(적용 조건 · 해야 할 것 · 하면 안 될 것 · 예외 · 예시). 안 쓰는 칸은 null 이나 빈 목록이다. */
 export type PolicySpec = {
   appliesWhen: string | null
   musts: string[]
@@ -64,7 +62,7 @@ export type PolicySpec = {
 
 export const EMPTY_SPEC: PolicySpec = { appliesWhen: null, musts: [], mustNots: [], exceptions: [], goodExamples: [], badExamples: [] }
 
-/** 예전 응답처럼 spec 이 없거나 칸이 빠져도 빈 값으로 */
+/** spec 이 없거나 칸이 빠진 예전 응답도 빈 값으로 채운 정형 규칙으로 바꾼다. */
 export const specOf = (p: { spec?: Partial<PolicySpec> | null }): PolicySpec => {
   const v = p.spec ?? {}
   return {
@@ -77,24 +75,21 @@ export const specOf = (p: { spec?: Partial<PolicySpec> | null }): PolicySpec => 
   }
 }
 
+/** 정형 규칙에 적힌 내용이 하나도 없는지 본다. */
 export const isSpecEmpty = (v: PolicySpec) =>
   !v.appliesWhen?.trim() && !v.musts.length && !v.mustNots.length && !v.exceptions.length && !v.goodExamples.length && !v.badExamples.length
 
-/** 정형 규칙 한도 (PolicySpecRequest) */
 export const SPEC_LIMITS = { appliesWhen: 1000, items: 10, item: 500 }
 
+/** 정책 한 건(키 · 규칙 · 상태 · 근거 · 버전). */
 export type Policy = {
-  /** ERP-P12 */
   key: string
   policyNo: number
-  /** 댓글 대상 ID (PROJECT_POLICY) */
   nodeId: number
   uuid: string
   title: string
-  /** 한 줄 요약 */
   rule: string
   why: string | null
-  /** human · ai */
   whyBy: string | null
   decidedBy: string | null
   alternatives: string[]
@@ -112,33 +107,32 @@ export type Policy = {
   updatedAt: string
   commentCount: number
   evidence: PolicyEvidence[]
-  /** 정형 규칙 (언제 · 해야 할 것 · 하지 말 것 · 예외 · 좋은 예 · 나쁜 예) */
   spec: PolicySpec
 }
 
-/** DECIDED_IN 정함 · APPLIED_IN 적용함 */
+/** 정책과 커밋의 관계: DECIDED_IN 정함 · APPLIED_IN 적용함. */
 export type PolicyCommitRelation = 'DECIDED_IN' | 'APPLIED_IN'
 
 export const RELATION_LABEL: Record<PolicyCommitRelation, string> = { DECIDED_IN: '정함', APPLIED_IN: '적용함' }
 
+/** 정책에 이어진 커밋 한 건. */
 export type PolicyCommit = {
   sha: string
   summary: string | null
   relation: PolicyCommitRelation | string
   at: string
-  /** owner/repo */
   repository: string | null
-  /** 커밋의 GitHub 링크 */
   url: string | null
   author: MemberRef | null
-  /** 구성원과 이어지지 않으면 GitHub 로그인만 */
   authorLogin: string | null
   additions: number | null
   deletions: number | null
 }
 
+/** 정책의 이전 버전 한 건. */
 export type PolicyVersion = { version: number; snapshot: Record<string, unknown>; source: string; sourceRef: string | null; at: string }
 
+/** 정책 상세 화면 데이터: 정책 · 커밋 · 버전. */
 export type PolicyDetail = {
   policy: Policy
   commits: PolicyCommit[]
@@ -147,21 +141,21 @@ export type PolicyDetail = {
   canComment: boolean
 }
 
+/** 정책 목록 화면 데이터와 쓰기 권한 · 페이지 상태. */
 export type PolicyList = { policies: Policy[]; canWrite: boolean } & Paged
-/**
- * PL-1 응답. 백엔드가 2026-11-24 에 { canWrite, page: PageResponse } 로 바꿨다 (정책 ERP-P32).
- * 그 전 모양 { policies, canWrite } 도 그대로 읽는다 (서버가 되돌아가도 화면이 죽지 않게).
- */
+/** 정책 목록 응답(PL-1). 새 모양 { canWrite, page } 와 예전 모양 { policies, canWrite } 를 모두 받는다. */
 type PolicyListDto = { canWrite: boolean; page?: PageResponse<Policy>; policies?: Policy[] }
+/** 정책 목록 응답(새 · 예전 모양)을 화면 데이터로 바꾼다. */
 const toPolicyList = (d: PolicyListDto): PolicyList => ({
   policies: d.page?.content ?? d.policies ?? [],
   canWrite: d.canWrite,
   ...(d.page ? pagedOf(d.page) : NOT_PAGED),
 })
 
+/** 정책 목록 거르기 값(검색어 · 분류 · 상태). */
 export type PolicyFilter = { query?: string; categories?: PolicyCategory[]; statuses?: PolicyStatus[] }
 
-/** 남기기 · 고치기 본문 (고칠 때는 보낸 칸만 바뀐다. spec 은 보내면 통째로 바뀐다) */
+/** 정책 남기기 · 고치기 본문. 고칠 때는 보낸 칸만 바뀌고 spec 은 보내면 통째로 바뀐다. */
 export type PolicyInput = {
   title?: string
   rule?: string
@@ -179,16 +173,17 @@ export type PolicyInput = {
   version?: number
 }
 
+/** 출처 참조가 커밋 SHA(7~40자 16진수)인지 본다. */
 export const isCommitSha = (ref: string) => /^[0-9a-f]{7,40}$/.test(ref)
-
-// ─────────────── 목업 ───────────────
 
 const ME: MemberRef = { memberId: 1, name: '박제민', memberType: 'STUDENT', status: 'ACTIVE', photoUrl: null }
 const KIM: MemberRef = { memberId: 2, name: '김하늘', memberType: 'STUDENT', status: 'ACTIVE', photoUrl: null }
 const REPO = 'Hoseo-I-Turtle/iturtle-be'
+/** 지금에서 h 시간 전 ISO 시각을 만든다. */
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
 const NOW = new Date().toISOString()
 
+/** 목업 정책 근거 한 건을 만든다. */
 const mockEvidence = (
   raw: string,
   kind: EvidenceKind,
@@ -209,6 +204,7 @@ const mockEvidence = (
   lastChangeUrl: lastChangeRef && isCommitSha(lastChangeRef) ? `https://github.com/${REPO}/commit/${lastChangeRef}` : null,
 })
 
+/** 목업 정책 한 건을 만든다. */
 const mockPolicy = (key: string, no: number, title: string, rule: string, category: PolicyCategory, extra: Partial<Policy> = {}): Policy => ({
   key: `${key}-P${no}`,
   policyNo: no,
@@ -238,6 +234,7 @@ const mockPolicy = (key: string, no: number, title: string, rule: string, catego
   ...extra,
 })
 
+/** 그 프로젝트 키로 목업 정책 목록을 만든다. */
 export const mockPolicies = (key: string): Policy[] => [
   mockPolicy(key, 4, 'GitHub 웹훅은 서명으로 확인', '웹훅 요청은 X-Hub-Signature-256 을 비밀값으로 확인한 뒤에만 처리한다', 'DESIGN', {
     status: 'REVIEW_NEEDED',
@@ -330,6 +327,7 @@ export const mockPolicies = (key: string): Policy[] => [
   mockPolicy(key, 1, 'ERP 작업은 지금 열린 마일스톤에', '작업을 만들 때 열린 마일스톤(v1.0.0)에 넣는다', 'WORKFLOW', { alternatives: ['마일스톤 없이 만들기'] }),
 ]
 
+/** 목업 정책 커밋 한 건을 만든다. */
 const mockCommit = (sha: string, summary: string, relation: PolicyCommitRelation, h: number, author: MemberRef | null, login: string, add: number, del: number): PolicyCommit => ({
   sha,
   summary,
@@ -343,6 +341,7 @@ const mockCommit = (sha: string, summary: string, relation: PolicyCommitRelation
   deletions: del,
 })
 
+/** 목업 정책의 근거로 커밋 목록을 만든다(근거가 없으면 빈 목록). */
 const mockCommits = (p: Policy): PolicyCommit[] =>
   p.evidence.length === 0
     ? []
@@ -351,6 +350,7 @@ const mockCommits = (p: Policy): PolicyCommit[] =>
         mockCommit('2d7e81c0b9a4f3e2d1c0b9a8f7e6d5c4b3a29180', 'GitHub 웹훅 — X-Hub-Signature-256 확인', 'DECIDED_IN', 24 * 9, ME, 'Jam759', 128, 7),
       ]
 
+/** 목업 정책 버전이 2 이상이면 이전 버전 목록을 만든다. */
 const mockVersions = (p: Policy): PolicyVersion[] =>
   p.version > 1
     ? [
@@ -364,10 +364,11 @@ const mockVersions = (p: Policy): PolicyVersion[] =>
       ]
     : []
 
+/** 프로젝트 정책 API 경로를 만든다. */
 const path = (key: string) => `/projects/${encodeURIComponent(key)}/policies`
 
-/** 정책 목록 한 페이지 크기 (정책 ERP-P32 의 기본값) */
 const POLICY_PAGE_SIZE = 20
+/** 거르기 값과 페이지로 정책 목록 쿼리를 만든다. */
 const queryOf = (f: PolicyFilter, page: number) => ({
   query: f.query?.trim() || undefined,
   categories: f.categories?.length ? f.categories.join(',') : undefined,
@@ -376,7 +377,7 @@ const queryOf = (f: PolicyFilter, page: number) => ({
   size: POLICY_PAGE_SIZE,
 })
 
-/** 정책 목록의 다음 페이지 (useLoadMore 에 넘긴다) */
+/** 정책 목록 다음 페이지를 받아 붙이는 갱신 함수를 돌려준다(useLoadMore 용). */
 export const fetchMorePolicies = (key: string, filter: PolicyFilter, d: PolicyList) =>
   api<PolicyListDto>(path(key), { query: queryOf(filter, d.page + 1) }).then((r) =>
     mergeNext(d, (cur) => {
@@ -385,6 +386,7 @@ export const fetchMorePolicies = (key: string, filter: PolicyFilter, d: PolicyLi
     }),
   )
 
+/** 프로젝트 정책 목록 첫 페이지를 거르기 값대로 불러온다. */
 export function usePolicies(key: string | undefined, filter: PolicyFilter) {
   return useResource<PolicyList>(
     ['policies', key, filter],
@@ -403,6 +405,7 @@ export function usePolicies(key: string | undefined, filter: PolicyFilter) {
   )
 }
 
+/** 정책 하나의 상세(커밋 · 버전 포함)를 불러온다. */
 export function usePolicy(key: string | undefined, policyKey: string | undefined) {
   return useResource<PolicyDetail>(
     ['policy', key, policyKey],
@@ -414,13 +417,13 @@ export function usePolicy(key: string | undefined, policyKey: string | undefined
   )
 }
 
-/** PL-3 남기기 (참여자, 바로 확정) */
+/** 정책을 남긴다(PL-3, 참여자가 남기면 바로 확정). */
 export const createPolicy = (key: string, body: PolicyInput) => api<PolicyDetail>(path(key), { method: 'POST', body })
 
-/** PL-4 고치기 (보낸 칸만, 버전 +1. version 이 다르면 K009) */
+/** 정책을 고친다(PL-4). 보낸 칸만 바뀌고 버전이 오르며, version 이 다르면 K009 로 막힌다. */
 export const updatePolicy = (key: string, policyKey: string, body: PolicyInput) =>
   api<PolicyDetail>(`${path(key)}/${encodeURIComponent(policyKey)}`, { method: 'PATCH', body })
 
-/** PL-5 CONFIRM(근거는 바뀌었지만 그대로 맞음) · RETIRE(내림) */
+/** 정책을 확인(근거는 바뀌었지만 그대로 맞음)하거나 내린다(PL-5). */
 export const changePolicyStatus = (key: string, policyKey: string, action: 'CONFIRM' | 'RETIRE', note?: string) =>
   api<PolicyDetail>(`${path(key)}/${encodeURIComponent(policyKey)}/status`, { method: 'POST', body: { action, note } })

@@ -6,12 +6,11 @@ import { MENTION_RE, usePeople } from '../../api/people'
 import { FENCE, keyOfMatch, THREAD_LINK } from './threadLinks'
 import s from './Markdown.module.css'
 
+// @jemin6372 @gaeul2854
+/** HTML 특수 문자를 문자 참조로 바꾼다. */
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-/**
- * @로그인ID → 이름 언급 (ERP-34, 서버 알림과 같은 규칙 · 모르는 아이디는 그대로), DEFME-12 → 작업 링크.
- * 코드 블록 · 태그 밖의 글자에만.
- */
+/** 렌더된 HTML 의 코드 블록 · 태그 밖 글자에서 @로그인ID 를 이름 언급으로(ERP-34), 작업 키를 작업 링크로 바꾼다. */
 function decorate(html: string, projectKey: string | undefined, names: Map<string, string>) {
   const parts = html.split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>|<[^>]+>)/g)
   return parts
@@ -20,7 +19,6 @@ function decorate(html: string, projectKey: string | undefined, names: Map<strin
         ? p
         : p
             .replace(MENTION_RE, (all: string, pre: string, raw: string) => {
-              // 끝의 . - _ 는 문장 부호로 본다 (서버와 같음)
               const id = raw.replace(/[._-]+$/, '')
               if (id.length < 4) return all
               const name = names.get(id)
@@ -35,10 +33,13 @@ function decorate(html: string, projectKey: string | undefined, names: Map<strin
     .join('')
 }
 
+/** 렌더할 조각: HTML · mermaid 다이어그램 · 끼워 넣을 카드. */
 type Block = { kind: 'html'; html: string } | { kind: 'mermaid'; code: string } | { kind: 'embed'; key: string }
 
+/** 렌더할 때 쓰는 프로젝트 키 · 언급 이름표 · 끼워 넣을 카드. */
 type Ctx = { projectKey?: string; names: Map<string, string>; embeds?: Map<string, ReactNode> }
 
+/** Markdown 을 mermaid 코드 블록과 나머지 HTML 조각으로 나눈다. */
 function split(source: string, ctx: Ctx): Block[] {
   const blocks: Block[] = []
   const re = /```mermaid\n([\s\S]*?)```/g
@@ -52,10 +53,7 @@ function split(source: string, ctx: Ctx): Block[] {
   return blocks
 }
 
-/**
- * 스레드 링크가 있는 줄 바로 뒤에 그 스레드의 인용 카드를 둔다 (ERP-32). 링크만 있는 줄은 카드로 바꾸고,
- * 문장 안의 링크는 문장을 그대로 두고 그 아래에 카드. 카드를 모르는 링크 · 코드 블록 안은 그대로.
- */
+/** 스레드 링크가 있는 줄 바로 뒤에 그 스레드의 인용 카드를 둔다(ERP-32). 링크만 있는 줄은 카드로 바꾼다. */
 function withEmbeds(md: string, ctx: Ctx): Block[] {
   if (!md.trim()) return []
   const embeds = ctx.embeds
@@ -74,7 +72,6 @@ function withEmbeds(md: string, ctx: Ctx): Block[] {
       buf.push(line)
       continue
     }
-    // 목록 기호 · 쉼표 말고 다른 글이 없으면 링크만 있는 줄
     const onlyLinks = !line.replace(THREAD_LINK, '').replace(/[\s,·*>-]/g, '')
     if (!onlyLinks) buf.push(line)
     flush()
@@ -84,18 +81,20 @@ function withEmbeds(md: string, ctx: Ctx): Block[] {
   return out
 }
 
+/** Markdown 을 HTML 로 바꾸고 소독한 뒤 언급 · 작업 링크를 꾸민다. */
 function render(md: string, ctx: Ctx) {
   const raw = marked.parse(md, { async: false, gfm: true, breaks: true })
   return DOMPurify.sanitize(decorate(raw, ctx.projectKey, ctx.names))
 }
 
+/** Markdown 보기 속성(원문 · 프로젝트 키 · 끼워 넣을 카드). */
 type Props = {
   source: string
   projectKey?: string
-  /** 스레드 링크 자리에 넣을 카드 (열쇠 = threadKey). 없으면 링크 그대로 */
   embeds?: Map<string, ReactNode>
 }
 
+/** Markdown 본문을 안전한 HTML 로 보여 준다. 공지 · 자료 · 작업 상세 · 편집기 미리 보기가 쓴다. */
 export function Markdown({ source, projectKey, embeds }: Props) {
   const people = usePeople()
   const names = useMemo(() => new Map(people.map((p) => [p.loginId, p.name])), [people])
@@ -118,9 +117,10 @@ export function Markdown({ source, projectKey, embeds }: Props) {
 }
 
 let seq = 0
+/** mermaid 렌더 결과(SVG 또는 오류). */
 type MermaidState = { code: string; svg?: string; error?: string }
 
-/** mermaid 는 무거워서 다이어그램이 있을 때만 불러온다 */
+/** mermaid 다이어그램을 그린다. 무거운 mermaid 는 다이어그램이 있을 때만 불러온다. */
 export function Mermaid({ code }: { code: string }) {
   const [state, setState] = useState<MermaidState>({ code })
   const [showCode, setShowCode] = useState(false)
@@ -130,7 +130,6 @@ export function Mermaid({ code }: { code: string }) {
   useEffect(() => {
     let alive = true
     import('mermaid').then(async ({ default: mermaid }) => {
-      // suppressErrorRendering: 문법이 틀려도 mermaid 가 body 끝에 "Syntax error in text" 그림을 붙이지 않게 한다 (오류는 아래 칸에 보여 줌)
       mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', fontFamily: 'inherit', suppressErrorRendering: true })
       const id = `mmd-${++seq}`
       try {
@@ -140,7 +139,6 @@ export function Mermaid({ code }: { code: string }) {
         const msg = e instanceof Error ? e.message.split('\n').slice(0, 2).join(' ') : String(e)
         if (alive) setState({ code, error: msg })
       } finally {
-        // 그리다 실패하면 mermaid 가 잠깐 만든 자리(#d{id} · #{id})가 body 에 남을 수 있다 — 화면 밖으로 새지 않게 지운다
         document.getElementById(`d${id}`)?.remove()
         document.getElementById(id)?.remove()
       }
@@ -150,7 +148,6 @@ export function Mermaid({ code }: { code: string }) {
     }
   }, [code])
 
-  // 코드가 바뀐 직후에는 이전 결과를 보여 주지 않는다
   const current = state.code === code ? state : { code }
 
   if (current.error)

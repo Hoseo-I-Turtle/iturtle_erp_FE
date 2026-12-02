@@ -1,25 +1,25 @@
-// 회계 장부 (ERP-44) — docs/api/90-ledger.md LG-1 ~ LG-10
-// 연구실 돈은 구성원 개인 계좌로 관리한다. 장부 = 계좌 하나 + 계좌 주인. 누구나 적고 모두 보고, 기록은 남는다.
-// 백엔드 기준: ledger 모듈 LedgerController · LedgerResponses · dto/request/*.
 import { api } from './client'
 import { todayKst } from './projects'
 import { useResource } from './useResource'
 import { ME_ID, members as mockMembers } from '../mocks/members'
 
+// @jemin6372 @gaeul2854
+/** 거래 종류: 수입 · 지출. */
 export type EntryKind = 'INCOME' | 'EXPENSE'
-/** 지출을 낸 곳: ACCOUNT 장부 계좌 · MEMBER 구성원이 먼저 냄 (→ 돌려받을 돈) */
+/** 지출을 낸 곳: ACCOUNT 장부 계좌, MEMBER 구성원이 먼저 냄(돌려받을 돈). */
 export type PaidFrom = 'ACCOUNT' | 'MEMBER'
-/** NONE 해당 없음 · PENDING 돌려받을 돈 · DONE 돌려줌 */
+/** 먼저 낸 돈 돌려줌 상태: NONE 해당 없음 · PENDING 돌려받을 돈 · DONE 돌려줌. */
 export type Reimbursement = 'NONE' | 'PENDING' | 'DONE'
+/** 거래 이전 모습이 남은 까닭: 고침 · 지움 · 돌려줌. */
 export type VersionAction = 'UPDATED' | 'DELETED' | 'REIMBURSED'
 
-/** LedgerResponses.Member — 없어진 구성원이면 name 이 null */
+/** 장부 응답의 구성원(없어진 구성원이면 name 이 null). */
 export type LedgerMember = { memberId: number; name: string | null }
 
-/** LedgerResponses.Receipt — 내려받기는 파일 API (fileUrl(publicId)) */
+/** 거래 영수증 파일. 내려받기는 파일 API(fileUrl)로 한다. */
 export type LedgerReceipt = { publicId: string; name: string; size: number; contentType: string; extension: string | null }
 
-/** LedgerResponses.Book. canManage: 장부 고치기 · 이관 · 돌려줌 표시 (계좌 주인 · member-manage) */
+/** 장부 한 권과 요약. canManage 는 장부 고치기 · 이관 · 돌려줌 표시 권한(계좌 주인 · member-manage)이다. */
 export type LedgerBook = {
   bookId: number
   name: string
@@ -37,6 +37,7 @@ export type LedgerBook = {
   canManage: boolean
 }
 
+/** 계좌 주인 이관 기록 한 건. */
 export type LedgerHandover = {
   handoverId: number
   from: LedgerMember | null
@@ -50,7 +51,7 @@ export type LedgerHandover = {
   recordedAt: string
 }
 
-/** LedgerResponses.Entry. canEdit: 고치기 · 지우기 (적은 사람 · 계좌 주인 · member-manage) */
+/** 거래 한 건. canEdit 는 고치기 · 지우기 권한(적은 사람 · 계좌 주인 · member-manage)이다. */
 export type LedgerEntry = {
   entryId: number
   bookId: number
@@ -74,13 +75,12 @@ export type LedgerEntry = {
   deletedBy: LedgerMember | null
   deleteReason: string | null
   version: number
-  /** 이 거래까지 쌓은 잔액 */
   balanceAfter: number
   receipts: LedgerReceipt[]
   canEdit: boolean
 }
 
-/** 이전 모습. snapshot 은 바뀌기 전 (entryDate · kind · amount · category · title · memo · memberId · paidFrom · paidBy · reimbursement · updatedBy) */
+/** 거래의 이전 모습. snapshot 은 바뀌기 전 값이다. */
 export type LedgerVersion = {
   version: number
   action: VersionAction
@@ -89,21 +89,23 @@ export type LedgerVersion = {
   changedAt: string
 }
 
+/** 장부 목록 화면 데이터(LG-1). */
 export type LedgerOverview = { books: LedgerBook[] }
 
+/** 장부 하나의 거래 · 합계 · 분류 · 이관 기록(LG-5). */
 export type LedgerEntryList = {
   book: LedgerBook
   entries: LedgerEntry[]
   totalIncome: number
   totalExpense: number
-  /** 기본 분류 + 이 장부에서 쓴 분류 */
   categories: string[]
   handovers: LedgerHandover[]
 }
 
+/** 거래 하나와 이전 모습들(LG-7). */
 export type LedgerEntryDetail = { entry: LedgerEntry; versions: LedgerVersion[] }
 
-/** LG-5 조건 (모두 비면 지운 것 빼고 전부, 최근 순) */
+/** 거래 목록 거르기 조건(LG-5). 모두 비면 지운 것 빼고 전부 최근 순이다. */
 export type EntryFilter = {
   from?: string
   to?: string
@@ -115,20 +117,18 @@ export type EntryFilter = {
   includeDeleted?: boolean
 }
 
-/** LG-2 · LG-3 본문. 고칠 때는 보낸 칸만 바뀐다 (빈 글자면 비움) */
+/** 장부 만들기 · 고치기 본문(LG-2 · LG-3). 고칠 때는 보낸 칸만 바뀐다. */
 export type BookInput = {
   name?: string
-  /** 만들 때만 (비면 나) */
   holderId?: number
   bankName?: string
   accountNumber?: string
   note?: string
-  /** 고칠 때만 — 닫으면 읽기만 */
   archived?: boolean
   version?: number
 }
 
-/** LG-6 · LG-8 본문. 고칠 때도 모든 칸을 보낸다 */
+/** 거래 적기 · 고치기 본문(LG-6 · LG-8). 고칠 때도 모든 칸을 보낸다. */
 export type EntryInput = {
   entryDate: string
   kind: EntryKind
@@ -139,12 +139,11 @@ export type EntryInput = {
   memberId?: number | null
   paidFrom?: PaidFrom
   paidBy?: number | null
-  /** 영수증 publicId (10개까지). 고칠 때 보내면 통째로 바꿈 */
   attachmentFileIds?: string[]
   version?: number
 }
 
-/** LG-4 본문 */
+/** 계좌 주인 넘기기 본문(LG-4). */
 export type HandoverInput = {
   toHolderId: number
   amount?: number
@@ -157,26 +156,30 @@ export type HandoverInput = {
 export const KIND_LABEL: Record<EntryKind, string> = { INCOME: '수입', EXPENSE: '지출' }
 export const VERSION_LABEL: Record<VersionAction, string> = { UPDATED: '고치기 전', DELETED: '지우기 전', REIMBURSED: '돌려줌 표시 전' }
 
-/** 12345 → '12,345원' */
+/** 금액을 '12,345원' 처럼 바꾼다. */
 export const won = (n: number | null | undefined) => `${(n ?? 0).toLocaleString('ko-KR')}원`
-
-/* ---------- 목업 (화면에서 적고 고친 것이 이 페이지 동안 남는다) ---------- */
 
 const DEFAULT_CATEGORIES = ['회비', '식비', '장비', '소모품', '행사', '기타']
 
+/** 목업 구성원 ID 를 장부 구성원 참조로 바꾼다. */
 const ref = (memberId: number): LedgerMember => ({ memberId, name: mockMembers.find((m) => m.memberId === memberId)?.name ?? null })
 
+/** 목업 저장소의 거래(잔액 · 권한은 계산해서 붙인다). */
 type MockEntry = Omit<LedgerEntry, 'balanceAfter' | 'canEdit'>
+/** 목업 저장소의 장부(잔액 · 요약 · 권한은 계산해서 붙인다). */
 type MockBook = Omit<LedgerBook, 'balance' | 'pendingReimbursement' | 'monthIncome' | 'monthExpense' | 'entryCount' | 'canManage'>
 
+/** 날짜를 목업용 ISO 시각으로 바꾼다. */
 const iso = (date: string) => `${date}T03:00:00Z`
 const month = todayKst().slice(0, 7)
+/** 이번 달 그날의 'YYYY-MM-DD' 를 만든다. */
 const day = (d: number) => `${month}-${String(d).padStart(2, '0')}`
 const lastMonth = (() => {
   const [y, m] = month.split('-').map(Number)
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
 })()
 
+/** 목업 거래 한 건을 만든다. */
 const mockEntry = (
   entryId: number,
   entryDate: string,
@@ -281,11 +284,12 @@ const store = {
 }
 store.handovers[0].bookId = 1
 
-/** 목업의 나(ME_ID)는 첫 장부의 계좌 주인 — 그 장부는 canManage, 닫은 장부는 남의 것이라 읽기만 */
+/** 목업의 나가 그 장부의 계좌 주인인지 본다(첫 장부만 관리할 수 있다). */
 const mockCanManage = (b: MockBook) => b.holder?.memberId === ME_ID
+/** 목업에서 그 거래를 고칠 수 있는지 본다(닫은 장부 · 지운 거래는 못 고친다). */
 const mockCanEdit = (e: MockEntry, b: MockBook) => !b.archived && !e.deleted && (e.createdBy?.memberId === ME_ID || mockCanManage(b))
 
-/** 잔액에 들어가는 금액 (수입 +, 계좌에서 낸 지출 −, 돌려준 먼저 낸 지출 −) */
+/** 거래가 잔액에 더하는 금액을 구한다(수입 +, 계좌에서 낸 지출 −, 돌려준 먼저 낸 지출 −). */
 const effect = (e: MockEntry) => {
   if (e.deleted) return 0
   if (e.kind === 'INCOME') return e.amount
@@ -293,6 +297,7 @@ const effect = (e: MockEntry) => {
   return 0
 }
 
+/** 장부 거래를 날짜 순으로 쌓아 거래마다 뒤 잔액과 최종 잔액을 구한다. */
 const withBalance = (book: MockBook) => {
   const sorted = store.entries.filter((e) => e.bookId === book.bookId).sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.entryId - b.entryId)
   let running = 0
@@ -304,6 +309,7 @@ const withBalance = (book: MockBook) => {
   return { sorted, balances, balance: running }
 }
 
+/** 목업 장부에 잔액 · 돌려받을 돈 · 이번 달 수입 · 지출 요약을 붙인다. */
 const mockBook = (b: MockBook): LedgerBook => {
   const { sorted, balance } = withBalance(b)
   const live = sorted.filter((e) => !e.deleted)
@@ -319,15 +325,19 @@ const mockBook = (b: MockBook): LedgerBook => {
   }
 }
 
+/** 목업 장부를 ID 로 찾는다(없으면 첫 장부). */
 const findBook = (bookId: number) => store.books.find((b) => b.bookId === bookId) ?? store.books[0]
 
+/** 목업 거래에 뒤 잔액과 고치기 권한을 붙인다. */
 const mockFull = (e: MockEntry): LedgerEntry => {
   const book = findBook(e.bookId)
   return { ...e, balanceAfter: withBalance(book).balances.get(e.entryId) ?? 0, canEdit: mockCanEdit(e, book) }
 }
 
+/** 목업 장부 목록 화면 데이터를 만든다. */
 const mockOverview = (): LedgerOverview => ({ books: store.books.map(mockBook) })
 
+/** 목업 거래 목록을 거르기 조건대로 골라 합계 · 분류 · 이관 기록과 함께 만든다. */
 const mockEntries = (bookId: number, f: EntryFilter): LedgerEntryList => {
   const book = findBook(bookId)
   const q = f.query?.trim().toLowerCase()
@@ -357,11 +367,13 @@ const mockEntries = (bookId: number, f: EntryFilter): LedgerEntryList => {
   }
 }
 
+/** 목업 거래 하나와 이전 모습을 찾는다. */
 const mockDetail = (entryId: number): LedgerEntryDetail => {
   const e = store.entries.find((x) => x.entryId === entryId) ?? store.entries[0]
   return { entry: mockFull(e), versions: store.versions.get(e.entryId) ?? [] }
 }
 
+/** 거래의 지금 값을 이전 모습 snapshot 으로 뜬다. */
 const snapshotOf = (e: MockEntry): Record<string, unknown> => ({
   entryDate: e.entryDate,
   kind: e.kind,
@@ -376,6 +388,7 @@ const snapshotOf = (e: MockEntry): Record<string, unknown> => ({
   updatedBy: e.updatedBy?.memberId ?? null,
 })
 
+/** 목업 거래가 바뀌기 전 모습을 버전 기록에 쌓는다. */
 const pushVersion = (e: MockEntry, action: VersionAction) => {
   const list = store.versions.get(e.entryId) ?? []
   store.versions.set(e.entryId, [
@@ -385,13 +398,14 @@ const pushVersion = (e: MockEntry, action: VersionAction) => {
   e.version += 1
 }
 
+/** 영수증 ID 목록을 목업 영수증으로 바꾼다(이미 있던 것은 그대로 둔다). */
 const mockReceipts = (ids: string[] | undefined, keep: LedgerReceipt[]): LedgerReceipt[] =>
   (ids ?? []).map(
     (id) => keep.find((r) => r.publicId === id) ?? { publicId: id, name: id.replace(/^mock-/, ''), size: 0, contentType: 'application/octet-stream', extension: null },
   )
 
-/** 실서버가 아닐 때 화면에서 부르는 저장 동작 (whenLive(...) ?? mockLedger.xxx(...)) */
 export const mockLedger = {
+  /** 목업 장부를 만든다(이름이 비면 연구실 운영비, 주인이 비면 나). */
   createBook(body: BookInput): LedgerBook {
     const b: MockBook = {
       bookId: ++store.seq,
@@ -406,6 +420,7 @@ export const mockLedger = {
     store.books.push(b)
     return mockBook(b)
   },
+  /** 목업 장부의 보낸 칸만 고치고 버전을 올린다. */
   updateBook(bookId: number, body: BookInput): LedgerBook {
     const b = findBook(bookId)
     if (body.name !== undefined) b.name = body.name
@@ -416,6 +431,7 @@ export const mockLedger = {
     b.version += 1
     return mockBook(b)
   },
+  /** 목업 장부의 계좌 주인을 넘기고 이관 기록을 맨 앞에 남긴다. */
   handOver(bookId: number, body: HandoverInput): LedgerBook {
     const b = findBook(bookId)
     store.handovers.unshift({
@@ -437,6 +453,7 @@ export const mockLedger = {
     b.version += 1
     return mockBook(b)
   },
+  /** 목업 거래를 적는다. 구성원이 먼저 낸 지출이면 돌려받을 돈으로 둔다. */
   createEntry(bookId: number, body: EntryInput): LedgerEntryDetail {
     const member = body.paidFrom === 'MEMBER' && body.kind === 'EXPENSE'
     const e = mockEntry(++store.seq, body.entryDate, body.kind, body.amount, body.category, body.title, ME_ID, {
@@ -452,6 +469,7 @@ export const mockLedger = {
     store.entries.push(e)
     return mockDetail(e.entryId)
   },
+  /** 목업 거래를 고치고 바뀌기 전 모습을 버전 기록에 남긴다. */
   updateEntry(entryId: number, body: EntryInput): LedgerEntryDetail {
     const e = store.entries.find((x) => x.entryId === entryId)
     if (!e) return mockDetail(entryId)
@@ -475,6 +493,7 @@ export const mockLedger = {
     })
     return mockDetail(entryId)
   },
+  /** 목업 거래에 지운 표시와 까닭을 남긴다(이전 모습도 남긴다). */
   deleteEntry(entryId: number, reason: string): LedgerEntryDetail {
     const e = store.entries.find((x) => x.entryId === entryId)
     if (e && !e.deleted) {
@@ -483,6 +502,7 @@ export const mockLedger = {
     }
     return mockDetail(entryId)
   },
+  /** 돌려받을 돈인 목업 거래를 돌려줌으로 표시한다. */
   reimburse(entryId: number, reimbursedOn?: string): LedgerEntryDetail {
     const e = store.entries.find((x) => x.entryId === entryId)
     if (e && e.reimbursement === 'PENDING') {
@@ -493,23 +513,19 @@ export const mockLedger = {
   },
 }
 
-/* ---------- 불러오기 ---------- */
-
 const BASE = '/ledger'
 
-/** LG-1 장부 목록 · 요약 */
+/** 장부 목록과 요약을 불러온다(LG-1). */
 export function useLedgerOverview() {
   return useResource<LedgerOverview>('ledger-books', mockOverview, () => api<LedgerOverview>(`${BASE}/books`))
 }
 
-/** LG-5 장부 하나의 거래 · 합계 · 분류 · 이관 기록 */
+/** 장부 하나의 거래 · 합계 · 분류 · 이관 기록을 거르기 조건대로 불러온다(LG-5). */
 export function useLedgerEntries(bookId: number, filter: EntryFilter) {
   return useResource<LedgerEntryList>(
     ['ledger-entries', bookId, filter],
     () => mockEntries(bookId, filter),
     async () => {
-      // 백엔드가 목록을 페이지로 주게 바꾸는 중이다 (정책 ERP-P32): 거래가 entries 로 오든 page 로 오든 읽는다.
-      // 잔액 · 합계와 맞춰 보는 화면이라 page 로 오면 끝까지 돌며 모두 받는다
       type Dto = Omit<LedgerEntryList, 'entries'> & { entries?: LedgerEntry[]; page?: { content: LedgerEntry[]; hasNext: boolean } }
       const get = (page: number) =>
         api<Dto>(`${BASE}/books/${bookId}/entries`, {
@@ -538,34 +554,32 @@ export function useLedgerEntries(bookId: number, filter: EntryFilter) {
   )
 }
 
-/** LG-7 거래 하나 · 이전 모습 */
+/** 거래 하나와 이전 모습을 불러온다(LG-7). */
 export function useLedgerEntry(entryId: number) {
   return useResource<LedgerEntryDetail>(['ledger-entry', entryId], () => mockDetail(entryId), () => api<LedgerEntryDetail>(`${BASE}/entries/${entryId}`))
 }
 
-/* ---------- 저장 ---------- */
-
-/** LG-2 장부 만들기 (구성원 누구나) */
+/** 장부를 만든다(LG-2, 구성원 누구나). */
 export const createBook = (body: BookInput) => api<LedgerBook>(`${BASE}/books`, { method: 'POST', body })
 
-/** LG-3 장부 고치기 · 닫기 (canManage, version 이 다르면 L007) */
+/** 장부를 고치거나 닫는다(LG-3). version 이 다르면 서버가 L007 로 막는다. */
 export const updateBook = (bookId: number, body: BookInput) => api<LedgerBook>(`${BASE}/books/${bookId}`, { method: 'PATCH', body })
 
-/** LG-4 계좌 주인 넘기기 (canManage) */
+/** 계좌 주인을 넘긴다(LG-4). */
 export const handOverBook = (bookId: number, body: HandoverInput) =>
   api<LedgerBook>(`${BASE}/books/${bookId}/handover`, { method: 'POST', body })
 
-/** LG-6 거래 적기 (구성원 누구나, 닫은 장부면 L005) */
+/** 거래를 적는다(LG-6). 닫은 장부면 서버가 L005 로 막는다. */
 export const createEntry = (bookId: number, body: EntryInput) =>
   api<LedgerEntryDetail>(`${BASE}/books/${bookId}/entries`, { method: 'POST', body })
 
-/** LG-8 거래 고치기 (canEdit, 모든 칸을 보낸다) */
+/** 거래를 고친다(LG-8, 모든 칸을 보낸다). */
 export const updateEntry = (entryId: number, body: EntryInput) => api<LedgerEntryDetail>(`${BASE}/entries/${entryId}`, { method: 'PATCH', body })
 
-/** LG-9 거래 지우기 (canEdit, 행은 남는다) */
+/** 거래를 지운다(LG-9). 행은 지운 표시로 남는다. */
 export const deleteEntry = (entryId: number, reason: string, version?: number) =>
   api<LedgerEntryDetail>(`${BASE}/entries/${entryId}/delete`, { method: 'POST', body: { reason, version } })
 
-/** LG-10 먼저 낸 돈 돌려줌 표시 (canManage) */
+/** 먼저 낸 돈을 돌려줬다고 표시한다(LG-10). */
 export const reimburseEntry = (entryId: number, reimbursedOn?: string, version?: number) =>
   api<LedgerEntryDetail>(`${BASE}/entries/${entryId}/reimburse`, { method: 'POST', body: { reimbursedOn: reimbursedOn || undefined, version } })

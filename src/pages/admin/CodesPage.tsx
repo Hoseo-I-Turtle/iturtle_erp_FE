@@ -23,6 +23,11 @@ import { SecretBox } from './codes/SecretBox'
 import a from './admin.module.css'
 import s from './CodesPage.module.css'
 
+// @jemin6372 @gaeul2854
+/**
+ * 관리 › 공통코드 화면이다. 코드 그룹을 불러와 다 받으면 본문을 그린다.
+ * 라우터(App)가 관리 메뉴에 둔다.
+ */
 export function CodesPage() {
   const groups = useCodeGroups()
   return (
@@ -32,6 +37,7 @@ export function CodesPage() {
   )
 }
 
+/** 왼쪽에 코드 그룹, 오른쪽에 고른 그룹의 상세 코드 표를 두고 사용 여부 바꾸기 · 행 추가 · SSO 앱 시크릿 발급 · 캐시 비우기를 처리한다. */
 function CodesView({ groups }: { groups: CodeGroupView[] }) {
   const [group, setGroup] = useState(() => (groups.some((g) => g.code === 'SSO_APP') ? 'SSO_APP' : (groups[0]?.code ?? '')))
   const [selectedRow, setSelectedRow] = useState('penpot')
@@ -70,7 +76,6 @@ function CodesView({ groups }: { groups: CodeGroupView[] }) {
   const issueSecret = async (app: string) => {
     setErr('')
     try {
-      // 목업: 브라우저에서 만든 값. 실서버: 서버가 발급한 값 (한 번만 보임)
       const live = await whenLive(() => issueClientSecret(app))
       const value =
         live?.secret ??
@@ -109,7 +114,6 @@ function CodesView({ groups }: { groups: CodeGroupView[] }) {
     if (!/^[A-Za-z0-9_-]{1,50}$/.test(code)) return setErr("상세 코드는 영문, 숫자, '_', '-' 50자 이하예요.")
     if (!name) return setErr('표시 이름을 적어 주세요.')
     if (rows.some((r) => r.code === code)) return setErr('이미 있는 상세 코드예요.')
-    // 쓰는 칸만 보내고 나머지는 비운다 (ref1~ref5 순서)
     const refs = draft.refs.map((v, i) => (columns.some((c) => c.index === i) ? v.trim() : ''))
     const displayOrder = rows.reduce((m, r) => Math.max(m, r.displayOrder), 0) + 1
     setBusy(true)
@@ -148,7 +152,6 @@ function CodesView({ groups }: { groups: CodeGroupView[] }) {
                 </h2>
                 {table.data?.desc && <small>{table.data.desc}</small>}
               </div>
-              {/* 백엔드 rowAddable 인 그룹만 상세 코드를 더할 수 있다 */}
               {g.rowAddable && table.data && (
                 <Button variant="tint" icon={Plus} onClick={() => setAdding(true)} disabled={adding}>
                   행 추가
@@ -160,7 +163,6 @@ function CodesView({ groups }: { groups: CodeGroupView[] }) {
             <Loadable resource={table} label="상세 코드">
               {(t) => {
                 if (!t) return <Empty>{isLive() ? '이 그룹에는 상세 코드가 없어요.' : '이 그룹의 상세 코드는 목업에 없어요.'}</Empty>
-                // secret 발급은 sso-admin 만 (아니면 버튼을 숨긴다)
                 const showLock = group === 'SSO_APP' && t.canIssueSecret
                 const cols = { '--ref-cols': `repeat(${Math.max(1, t.columns.length)}, minmax(0, 1fr))` } as CSSProperties
                 return (

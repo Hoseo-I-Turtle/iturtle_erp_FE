@@ -17,7 +17,11 @@ import s from './DocumentDetailPage.module.css'
 
 const MAX_TAGS = 10
 
-/** 자료 고치기 (D-4): 제목 · 본문 · 카테고리 · 폴더 · 공개 범위 · 태그. 프로젝트 연결과 파일은 상세 화면에서 */
+// @jemin6372
+/**
+ * 자료의 제목 · 본문 · 카테고리 · 폴더 · 공개 범위 · 태그를 고쳐 저장하는 창을 그린다.
+ * DocumentDetailPage 가 연다. 프로젝트 연결과 파일은 상세 화면에서 다룬다.
+ */
 export function DocumentEditModal({ d, onClose, onSaved }: { d: DocumentDetail; onClose: () => void; onSaved: () => void }) {
   const before: DocumentEdit = { categoryCode: d.categoryCode, title: d.title, body: d.body, visibility: d.visibility, folderId: d.folderId, tags: d.tags }
   const [form, setForm] = useState<DocumentEdit>(before)

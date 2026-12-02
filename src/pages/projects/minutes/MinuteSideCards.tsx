@@ -3,7 +3,11 @@ import { Avatar, Card, ListItem, SectionHead } from '../../../components/ui'
 import type { MinuteList, MinuteView } from '../../../api/content'
 import s from '../MinutesPage.module.css'
 
-/** 수정 이력 */
+// @jemin6372
+/**
+ * 회의록 수정 이력을 카드 목록으로 보여 준다.
+ * 회의록 화면 옆 칸이 쓴다.
+ */
 export function HistoryCard({ history }: { history: MinuteView['history'] }) {
   return (
     <Card>
@@ -15,7 +19,6 @@ export function HistoryCard({ history }: { history: MinuteView['history'] }) {
           leading={<Avatar name={h.who} size={26} />}
           title={<small className={s.histWho}>{h.who}</small>}
           meta={`${h.ago} · ${h.what}`}
-          // TODO: 이전 버전 보기 (MM-7 GET /meeting-minutes/{id}/revisions/{version}) — 보여 줄 화면이 아직 없다
           trailing={<button type="button" className={s.view}>보기</button>}
         />
       ))}
@@ -23,13 +26,17 @@ export function HistoryCard({ history }: { history: MinuteView['history'] }) {
   )
 }
 
+/** 다른 회의록 카드가 받는 프로젝트 키 · 회의록 목록 · 열기 동작이다. */
 type OthersProps = {
   projectKey: string
   others: MinuteList['others']
   onOpen: (id: number) => void
 }
 
-/** 다른 회의록 */
+/**
+ * 같은 프로젝트의 다른 회의록을 카드로 나열하고 누르면 그 회의록을 연다.
+ * 회의록 화면 옆 칸이 쓴다.
+ */
 export function OtherMinutesCard({ projectKey, others, onOpen }: OthersProps) {
   return (
     <Card>

@@ -7,8 +7,11 @@ import type { ProfileData } from '../../../api/admin'
 import { kstYmd } from '../../../api/communication'
 import s from '../ProfilePage.module.css'
 
+// @jemin6372
+/** 내 정보 입력값. */
 type Form = ProfileData['form']
 
+/** 내 정보 폼 속성. */
 type Props = {
   data: ProfileData
   form: Form
@@ -21,7 +24,7 @@ type Props = {
   onSave: () => void
 }
 
-/** 바꿀 수 없는 정보 · 내가 바꿀 수 있는 정보 · 저장 */
+/** 바꿀 수 없는 정보 · 내가 바꿀 수 있는 정보와 저장 버튼을 그린다. */
 export function ProfileForm({ data, form, onChange, emailOk, phoneOk, dirty, saving, saveError, onSave }: Props) {
   const [today] = useState(() => kstYmd(new Date().toISOString()))
   const birthDateOk = !form.birthDate || (/^\d{4}-\d{2}-\d{2}$/.test(form.birthDate)
@@ -90,6 +93,7 @@ export function ProfileForm({ data, form, onChange, emailOk, phoneOk, dirty, sav
   )
 }
 
+/** 바꿀 수 없는 정보 한 칸을 그린다. */
 function ReadOnly({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <label className={s.field}>

@@ -11,12 +11,14 @@ import { HistoryCard, OtherMinutesCard } from './minutes/MinuteSideCards'
 import { MinuteTodos } from './minutes/MinuteTodos'
 import s from './MinutesPage.module.css'
 
-/** 회의록 하나 보기 (minutes/:minuteId). 고치기는 쓰기 화면(minutes/:minuteId/edit)으로 */
+// @jemin6372 @gaeul2854
+/**
+ * 회의록 하나를 보여 주는 화면(minutes/:minuteId)을 연다.
+ * 프로젝트 이름은 실서버 헤더에서, 없으면 주소의 키로 채운다.
+ */
 export function MinutesPage() {
   const { key, minuteId } = useParams()
-  // 실서버면 GET /projects/{key} (목업이면 mocks) — 목업 프로젝트 이름이 실서버 화면에 섞이지 않게
   const p = useProjectHeader(key).data ?? { projectKey: key ?? '', name: key ?? '' }
-  // 실서버에는 목업에 없는 프로젝트도 있으니 주소의 키를 그대로 쓴다
   const projectKey = key ?? p.projectKey
   const projectName = p.projectKey === projectKey ? p.name : projectKey
   const list = useMinuteList(projectKey)
@@ -28,6 +30,7 @@ export function MinutesPage() {
   )
 }
 
+/** MinuteColumns 가 받는 회의록 상세 리소스 · 목록 · 프로젝트 키와 이름을 묶는다. */
 type ColumnsProps = {
   detail: Resource<MinuteView>
   d: MinuteView
@@ -36,13 +39,16 @@ type ColumnsProps = {
   projectName: string
 }
 
+/**
+ * 회의록 본문과 옆 칸(이력 · 다른 회의록)을 그린다.
+ * 고른 액션 아이템을 작업으로 바꾸고 결과를 회의록에 반영한다.
+ */
 function MinuteColumns({ detail, d, list, projectKey, projectName }: ColumnsProps) {
   const navigate = useNavigate()
   const m = d.minute
   const base = `/projects/${projectKey}/minutes`
   const [selected, setSelected] = useState<number[]>(() => m.todos.filter((t) => !t.task).map((t) => t.id))
   const [error, setError] = useState<string | null>(null)
-  // 목업은 언제나 고칠 수 있게 보여 준다
   const canEdit = d.raw ? d.raw.permissions.edit : true
 
   const update = (f: (x: Minute) => Minute) =>
@@ -71,7 +77,6 @@ function MinuteColumns({ detail, d, list, projectKey, projectName }: ColumnsProp
     }
   }
 
-  // 다른 회의록: 최근 것 + 나머지에서 지금 보는 것을 뺀다
   const others = list
     ? [...(list.latest ? [{ id: list.latest.id, title: list.latest.title, meta: '최근 회의록' }] : []), ...list.others].filter((o) => o.id !== m.minuteId)
     : []

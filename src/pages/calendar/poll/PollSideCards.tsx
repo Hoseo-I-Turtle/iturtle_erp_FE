@@ -4,7 +4,11 @@ import type { PollView } from '../../../api/communication'
 import { pad, type PollWindow } from './time'
 import s from '../SchedulePollPage.module.css'
 
-/** 칸 색 설명 */
+// @jemin6372
+/**
+ * 가능 시간 표의 칸 색 설명을 그린다.
+ * 모임 날짜 정하기 화면(SchedulePollPage)이 쓴다.
+ */
 export function PollLegend() {
   return (
     <div className={s.legend}>
@@ -27,6 +31,7 @@ export function PollLegend() {
   )
 }
 
+/** 추천 시간대 카드가 받는 값이다. 후보 시간대 · 고른 것 · 응답 수와, 만든 사람만 열려 있을 때 쓸 수 있는 확정 여부 · 콜백을 담는다. */
 type RecommendProps = {
   poll: PollView
   windows: PollWindow[]
@@ -36,12 +41,14 @@ type RecommendProps = {
   respondents: number
   total: number
   confirmedLabel: string | null
-  /** 확정은 만든 사람만, 열려 있을 때만 (MP-6) */
   canConfirm: boolean
   onConfirm: () => void
 }
 
-/** 추천 시간대 · 확정 */
+/**
+ * 모두가 되는 추천 시간대를 보여 주고 하나를 골라 확정하게 한다.
+ * 모임 날짜 정하기 화면(SchedulePollPage)이 쓴다.
+ */
 export function RecommendCard({ poll, windows, pick, onPick, durationHours, respondents, total, confirmedLabel, canConfirm, onConfirm }: RecommendProps) {
   return (
     <Card>
@@ -65,7 +72,6 @@ export function RecommendCard({ poll, windows, pick, onPick, durationHours, resp
           <Check size={16} /> {confirmedLabel}으로 확정했어요
         </p>
       ) : (
-        // 확정은 만든 사람만 (MP-6)
         canConfirm && (
           <Button icon={Check} className={s.confirmBtn} onClick={onConfirm}>
             {pick + 1}번 시간으로 확정
@@ -77,15 +83,18 @@ export function RecommendCard({ poll, windows, pick, onPick, durationHours, resp
   )
 }
 
+/** 미응답자 카드가 받는 값이다. 알림 다시 보내기는 만든 사람만 쓸 수 있다. */
 type PendingProps = {
   pending: PollView['pending']
-  /** 알림 다시 보내기는 만든 사람만 (MP-5) */
   canRemind: boolean
   reminded: Set<string>
   onRemind: (p: PollView['pending'][number]) => void
 }
 
-/** 아직 응답하지 않은 사람 · 알림 다시 보내기 */
+/**
+ * 아직 응답하지 않은 사람을 보여 주고 알림을 다시 보낸다.
+ * 모임 날짜 정하기 화면(SchedulePollPage)이 쓴다.
+ */
 export function PendingCard({ pending, canRemind, reminded, onRemind }: PendingProps) {
   return (
     <Card>
@@ -97,7 +106,6 @@ export function PendingCard({ pending, canRemind, reminded, onRemind }: PendingP
             <span>
               {p.name} · {p.role}
             </span>
-            {/* 알림 다시 보내기는 만든 사람만 (MP-5) */}
             {canRemind && (
               <button type="button" onClick={() => onRemind(p)} disabled={reminded.has(p.name)}>
                 {reminded.has(p.name) ? '보냈어요' : '알림 다시 보내기'}
@@ -110,7 +118,10 @@ export function PendingCard({ pending, canRemind, reminded, onRemind }: PendingP
   )
 }
 
-/** 모임 정보: 만든 사람 · 대상 · 후보 범위 · 마감 */
+/**
+ * 모임 정보(만든 사람 · 대상 · 후보 범위 · 마감)를 보여 준다.
+ * 모임 날짜 정하기 화면(SchedulePollPage)이 쓴다.
+ */
 export function PollInfoCard({ poll, slotLabel }: { poll: PollView; slotLabel: string }) {
   const first = poll.days[0]
   const last = poll.days[poll.days.length - 1]

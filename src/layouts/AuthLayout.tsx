@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { BrandLogo } from '../components/ui'
 import s from './AuthLayout.module.css'
 
-/** 로그인 · 비밀번호 변경: 왼쪽 그라디언트 + 로고, 오른쪽 카드 */
+// @gaeul2854
+/** 로그인 · 비밀번호 변경 같은 계정 화면 틀(왼쪽 그라디언트 + 로고, 오른쪽 카드)을 그린다. */
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className={s.page}>

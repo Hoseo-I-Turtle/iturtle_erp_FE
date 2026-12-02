@@ -6,9 +6,14 @@ import { clearDataMode, getDataMode } from '../../lib/dataMode'
 import { THEMES, useTheme, type ThemeInfo } from '../../lib/theme'
 import s from './SettingsPage.module.css'
 
+// @gaeul2854
+/** 설정 목록 한 줄의 아이콘 · 제목 · 설명과 이동 주소 · 현재 값 · 누르기 동작이다. */
 type Item = { icon: LucideIcon; title: string; desc: string; to?: string; value?: string; onClick?: () => void }
 
-/** 설정: 무엇을 바꿀지 고르는 화면 (사이드바 아래 톱니바퀴) */
+/**
+ * 사이드바 톱니바퀴로 여는 설정 화면으로, 바꿀 항목을 골라 들어가게 한다.
+ * 라우터가 연다.
+ */
 export function SettingsPage() {
   const navigate = useNavigate()
   const { choice, active } = useTheme()
@@ -83,7 +88,10 @@ export function SettingsPage() {
   )
 }
 
-/** 설정 › 테마: 테마 카드 중에서 고른다. 고르면 바로 바뀐다 */
+/**
+ * 테마 카드 중에서 고르면 바로 그 테마로 바꾼다.
+ * 라우터가 설정 › 테마로 연다.
+ */
 export function ThemeSettingsPage() {
   const { choice, active, info, objects, effects, setTheme, setObject, setEffects } = useTheme()
   return (
@@ -121,7 +129,6 @@ export function ThemeSettingsPage() {
         </button>
       </Card>
 
-      {/* 색(틀)과 따로 켜고 끄는 것들 */}
       <Card className={s.themeCard}>
         <h2>꾸미기</h2>
         {info.objectSets.length === 0 && <p className={s.none}>{info.name} 테마에는 오브젝트가 없어요.</p>}
@@ -154,7 +161,7 @@ export function ThemeSettingsPage() {
   )
 }
 
-/** 테마 미리보기: 사이드바 + 카드 두 장을 작게 그린다 */
+/** 테마 하나를 사이드바와 카드 두 장의 작은 그림으로 미리 보여 준다. */
 function Preview({ t }: { t: ThemeInfo }) {
   const p = t.preview
   return (

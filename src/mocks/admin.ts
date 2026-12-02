@@ -1,5 +1,7 @@
-// 관리 화면 목업 — docs/api/10-member.md, 50-infra.md, 60-common.md
+// @gaeul2854
+/** 관리 권한 묶음: 기능 · 서비스 · 관리. */
 export type RoleGroup = 'FEATURE' | 'SERVICE' | 'ADMIN'
+/** 관리 화면 목업 권한 한 개(코드 · 설명 · 묶음). */
 export type Role = { code: string; desc: string; group: RoleGroup }
 
 export const ROLES: Role[] = [
@@ -22,6 +24,7 @@ export const ROLES: Role[] = [
   { code: 'sso-admin', desc: 'SSO · 외부 서비스 설정', group: 'ADMIN' },
 ]
 
+/** 관리 화면 목업 권한 묶음 프리셋(기본 적용 대상 · 권한 · 적용한 사람). */
 export type Preset = { id: string; name: string; desc: string; defaultFor: string | null; roles: string[]; applied: string[]; active: boolean }
 
 export const presets: Preset[] = [
@@ -32,10 +35,11 @@ export const presets: Preset[] = [
   { id: 'admin', name: '관리자', desc: '시스템 관리자', defaultFor: null, roles: ['member-manage', 'role-manage', 'audit-read', 'code-manage', 'sso-admin', 'vault-admin', 'jenkins-admin', 'notice-write', 'calendar-manage', 'content-manage'], applied: ['김민서'], active: true },
 ]
 
-/** 프리셋에 새 역할을 더할 때 아직 그 역할이 없는 사람 (미리보기용) */
 export const missingPenpot = ['강다은', '윤서연']
 
+/** 목업 계정 상태: 정상 · 잠김 · 꺼짐. */
 export type AccountState = 'ACTIVE' | 'LOCKED' | 'DISABLED'
+/** 관리 화면 목업 구성원 한 명(계정 상태 · 프리셋 · 권한). */
 export type AdminMember = {
   memberId: number
   name: string
@@ -52,6 +56,7 @@ export type AdminMember = {
   failCount: number
 }
 
+/** 프리셋 이름들에 든 권한을 중복 없이 모은다. */
 const presetRoles = (names: string[]) => [...new Set(names.flatMap((n) => presets.find((p) => p.name === n)?.roles ?? []))]
 
 export const adminMembers: AdminMember[] = [
@@ -66,7 +71,7 @@ export const adminMembers: AdminMember[] = [
   { memberId: 11, name: '윤서연', loginId: 'seoyeon', memberNo: '20251090', memberType: '학생', state: 'DISABLED', graduated: false, presets: ['학생 기본'], roles: ['project-create', 'report-write'], lastLogin: '2주 전', failCount: 0 },
 ]
 
-/** 졸업 처리 모달용: 담당 작업 */
+/** 졸업 처리 창에 보일 그 사람의 목업 담당 작업을 고른다. */
 export const openTasksOf = (name: string) =>
   name === '박지훈'
     ? [
@@ -76,6 +81,7 @@ export const openTasksOf = (name: string) =>
       ]
     : [{ key: 'DEFME-53', title: '감사 로그 내보내기 CSV' }]
 
+/** 관리 화면 목업 가입 신청 한 건. */
 export type SignupRequest = {
   id: number
   name: string

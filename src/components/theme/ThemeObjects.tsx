@@ -1,67 +1,51 @@
-// 그림 파일로 된 테마 오브젝트 — 화면의 정해진 자리(slot)에 놓는다.
-// 틀(카드 · 사이드바)의 색과는 따로이고, 묶음(오브젝트 1 · 오브젝트 2)마다 켜고 끌 수 있다 (lib/theme.ts).
-//
-//   <ThemeObjects slot="hero" />  처럼 그 자리의 부모 안에 넣는다. 부모는 position: relative 여야 한다.
-//   모두 눌리지 않는다 (pointer-events: none). 만지면 반응하는 것(우주 Playful)은 창에 단 듣개로 마우스 자리를 직접 본다.
-//
-// 새 묶음을 더할 때: 그림을 src/assets/themes/<테마>/ 에 넣고, 아래 PLACEMENTS 에 set 번호와 자리를 적는다.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { prefersReducedMotion, useTheme, type ThemeId } from '../../lib/theme'
 import { Playful, type PlayKind } from './Playful'
 import s from './ThemeObjects.module.css'
 
+// @gaeul2854 @jemin6372 @jbkim4040
+/** 테마 오브젝트를 놓을 수 있는 화면 자리(본문 위 · 사이드바 · 카드 등). */
 export type ObjectSlot =
-  | 'header' // 본문 맨 위 (전구 줄 · 리본 · 매달린 장식)
-  | 'page' // 화면 전체에 흩뿌리는 것 (반짝이). 본문 뒤
-  | 'sidebar' // 사이드바 안
-  | 'hero' // 홈 "꼭 확인할 것" 카드
-  | 'tasks' // 홈 "내 작업" 카드
-  | 'schedule' // 홈 "이번 주 일정" 카드
-  | 'notices' // 홈 "최근 공지" 카드
-  | 'homeBottom' // 홈 본문 아래
+  | 'header'
+  | 'page'
+  | 'sidebar'
+  | 'hero'
+  | 'tasks'
+  | 'schedule'
+  | 'notices'
+  | 'homeBottom'
 
+/** 오브젝트 그림 하나를 놓을 자리와 모양(묶음 번호 · 위치 · 크기 · 움직임). */
 type Placement = {
-  /** 오브젝트 묶음 번호 (0 = 오브젝트 1) */
   set: number
   slot: ObjectSlot
   src: string
   style: CSSProperties
-  /** 좁은 화면에서 숨길지 (글자를 가릴 수 있는 큰 그림) */
   wideOnly?: boolean
-  /** 낮은 화면에서 숨길지 (사이드바 메뉴와 겹칠 수 있는 그림) */
   tallOnly?: boolean
-  /** 마우스가 닿으면 매달린 것처럼 좌우로 흔들릴 각도(도). 없으면 흔들리지 않는다 */
   sway?: number
-  /** 끈에 매달린 장식: 끈 윗끝(전구 줄에 닿는 점)을 고정점으로 두고, 끈을 점 여러 개로 계산해 그린다 (sway 대신) */
   rope?: Rope
-  /** 우주: 기울어진 원반(은하)이 제자리에서 돈다 — 기울기(도) · 납작한 정도(짧은축/긴축) · 한 바퀴 초 · 회전 중심(%) */
   spin?: { tilt: number; squash: number; period: number; origin: string }
-  /** 천천히 흐르며 밝기가 오르내린다 (성운 띠) */
   drift?: boolean
-  /** 우주: 만지면 반응한다 (Playful.tsx) */
   play?: PlayKind
 }
-/** 끈 — x: 장식 그림 안에서 끈이 붙는 가로 위치(px), top: 끈 윗끝의 y(px, 장식 그림 윗변은 40) */
+/** 매달린 장식의 끈: 그림 안에서 끈이 붙는 가로 위치와 끈 윗끝 높이(px). */
 type Rope = { x: number; top: number }
 
-/** 테마별 그림 묶음. pixel 이면 픽셀 그림이라 늘려도 뭉개지지 않게 그린다 */
-type ThemeObjectSet = { pixel?: boolean; /** 그림 둘레로 빛이 번지게 할지 */ glow?: boolean; items: Placement[] }
+/** 테마별 오브젝트 그림 묶음. pixel 이면 늘려도 뭉개지지 않게 그리고, glow 면 둘레로 빛이 번진다. */
+type ThemeObjectSet = { pixel?: boolean; glow?: boolean; items: Placement[] }
 
-/* ---------- 크리스마스: 그림 파일 (theme-refs/christmas/christmas-home-v2.png 의 자리를 따름) ---------- */
 const X = import.meta.glob<string>('../../assets/themes/christmas/*.png', { eager: true, import: 'default' })
 const SPARKLE_FILES = import.meta.glob<string>('../../assets/themes/christmas/sparkles/*.png', { eager: true, import: 'default' })
-/**
- * sparkles 폴더의 40조각 중 실제 반짝이 · 눈송이 · 별만 쓴다.
- * 나머지 28조각은 참고 이미지에서 같이 잘려 나온 화면 아이콘(달력 · 확성기 · 톱니 등)과 전구 줄 조각이라 뺐다.
- */
-const SMALL = [3, 5, 6, 9, 13, 25, 28, 30, 32, 33] // 눈송이 · 반짝이
-const STARS = [1, 2] // 큰 금색 별 (한 번씩만)
+const SMALL = [3, 5, 6, 9, 13, 25, 28, 30, 32, 33]
+const STARS = [1, 2]
+/** 크리스마스 반짝이 n 번 그림 주소를 찾는다. */
 const sparkle = (n: number) => SPARKLE_FILES[`../../assets/themes/christmas/sparkles/sparkle_${String(n).padStart(2, '0')}.png`]
-/** 작은 것들을 돌려 가며 34개 + 별 2개 */
 const SPARKLES = [...Array.from({ length: 34 }, (_, i) => sparkle(SMALL[i % SMALL.length])), ...STARS.map(sparkle)]
+/** 크리스마스 테마 그림 주소를 이름으로 찾는다. */
 const x = (name: string) => X[`../../assets/themes/christmas/${name}.png`]
 
-/** 반짝이를 흩뿌릴 자리: 늘 같은 자리에 나오게 번호로 계산한다 (새로 고쳐도 같은 모양) */
+/** 반짝이를 흩뿌릴 자리를 번호로 계산한다(새로 고쳐도 늘 같은 모양). */
 const scatter = (i: number, seed: number) => {
   const r = (n: number) => {
     const v = Math.sin(i * 12.9898 + n * 78.233 + seed) * 43758.5453
@@ -71,14 +55,8 @@ const scatter = (i: number, seed: number) => {
 }
 
 const CHRISTMAS: Placement[] = [
-  // --- 본문 맨 위: 전구 줄 두 개 + 가운데 리본 + 매달린 장식. 마우스가 닿으면 흔들린다
-  // 전구 줄에 그려진 끈과 장식이 어긋나지 않게, 모두 원본 크기(px)로 두고 왼쪽 5% 지점부터 px 로 놓는다
-  // 매달린 끈은 그림이 아니라 점 여러 개로 계산해 그린다(Hanging). 전구 줄 그림에서는 끈을 지웠다. rope.top = 끈 윗끝, rope.x = 장식 그림 안의 끈 위치
-  // 끈이 아주 짧은 눈송이 · 선물(4~5px)은 끈을 그림에 붙여 두고 끈 위치를 축으로 흔든다
   { set: 0, slot: 'header', src: x('ornament_garland_lights_left'), style: { left: 'calc(5% + 0px)', top: 0, width: 504 } },
   { set: 0, slot: 'header', src: x('ornament_garland_lights_right'), style: { left: 'calc(5% + 656px)', top: 0, width: 476 } },
-  // 리본 양옆의 전구 줄 · 전구는 따로 떼어(ornament_bow_wire) 움직이지 않게 둔다 — 리본만 흔들린다
-  // 양옆 전구 줄과의 틈을 메우려고 왼쪽 4px · 오른쪽 16px 넓혔다 (줄은 리본 뒤로 끝까지 이어진다)
   { set: 0, slot: 'header', src: x('ornament_bow_wire'), style: { left: 'calc(5% + 503px)', top: -2, width: 166 } },
   { set: 0, slot: 'header', src: x('ornament_bow'), style: { left: 'calc(5% + 507px)', top: -2, width: 146 }, sway: 5 },
   { set: 0, slot: 'header', src: x('ornament_ball_red'), style: { left: 'calc(5% + 199px)', top: 40, width: 39 }, rope: { x: 20, top: 26 }, wideOnly: true },
@@ -89,13 +67,10 @@ const CHRISTMAS: Placement[] = [
   { set: 0, slot: 'header', src: x('ornament_gift'), style: { left: 'calc(5% + 778px)', top: 36, transformOrigin: '24px 0', width: 62 }, sway: 14, wideOnly: true },
   { set: 0, slot: 'header', src: x('ornament_ball_right'), style: { left: 'calc(5% + 858px)', top: 40, width: 48 }, rope: { x: 29.5, top: 25 }, wideOnly: true },
 
-  // --- 홈 본문 아래: 선물 더미와 등불
   { set: 0, slot: 'homeBottom', src: x('gift_pile_card_lantern'), style: { left: '50%', bottom: 0, width: 'min(360px, 88%)', transform: 'translateX(-50%)' } },
 
-  // --- 사이드바: 선물 더미
   { set: 0, slot: 'sidebar', src: x('gift_pile_sidebar'), style: { right: 18, bottom: 168, width: 150 }, tallOnly: true },
 
-  // --- 사이드바: 메뉴 글자를 피해 양옆 가장자리에 눈송이 · 반짝이
   { set: 0, slot: 'sidebar', src: sparkle(3), style: { right: 10, top: 58, width: 20, opacity: 0.8, imageRendering: 'auto' } },
   { set: 0, slot: 'sidebar', src: sparkle(30), style: { right: 40, top: 96, width: 12, opacity: 0.8, imageRendering: 'auto' } },
   { set: 0, slot: 'sidebar', src: sparkle(5), style: { right: 12, top: 240, width: 18, opacity: 0.8, imageRendering: 'auto' } },
@@ -110,38 +85,31 @@ const CHRISTMAS: Placement[] = [
   { set: 0, slot: 'sidebar', src: sparkle(28), style: { right: 14, top: 700, width: 14, opacity: 0.8, imageRendering: 'auto' } },
   { set: 0, slot: 'sidebar', src: sparkle(5), style: { left: 6, top: 180, width: 14, opacity: 0.8, imageRendering: 'auto' } },
 
-  // --- 화면 곳곳의 반짝이 · 눈송이 · 별 (본문 뒤)
   ...SPARKLES.map((src, i): Placement => ({ set: 0, slot: 'page', src, style: scatter(i, 7) })),
 ]
 
-/* ---------- 바다: 그림 파일 (theme-refs/ocean/ocean-home.png 의 자리를 따름) ---------- */
 const O = import.meta.glob<string>('../../assets/themes/ocean/**/*.png', { eager: true, import: 'default' })
+/** 바다 테마 그림 주소를 이름으로 찾는다. */
 const o = (name: string) => O[`../../assets/themes/ocean/${name}.png`]
 
 const OCEAN: Placement[] = [
-  // --- 본문 맨 위: 고래 · 물고기 떼 · 방울
   { set: 0, slot: 'header', src: o('whale'), style: { left: '20.4%', top: 4, width: 211 } },
   { set: 0, slot: 'header', src: o('fish/fish_school_top'), style: { left: '37%', top: 52, width: 150 }, wideOnly: true },
   { set: 0, slot: 'header', src: o('bubbles/bubble_top_1'), style: { left: '34.6%', top: 36, width: 26 } },
   { set: 0, slot: 'header', src: o('bubbles/bubble_top_2'), style: { left: '20.2%', top: 70, width: 18 } },
 
-  // --- "꼭 확인할 것" 카드: 해파리 · 산호 · 방울
   { set: 0, slot: 'hero', src: o('jellyfish'), style: { right: '12%', top: 10, width: 34 }, wideOnly: true },
   { set: 0, slot: 'hero', src: o('coral_card_blue'), style: { right: '15%', bottom: 4, width: 80 }, wideOnly: true },
   { set: 0, slot: 'hero', src: o('bubbles/bubble_card_1'), style: { right: '24.5%', bottom: 26, width: 18 }, wideOnly: true },
 
-  // --- "내 작업" 카드: 거북이 · 작은 물고기
   { set: 0, slot: 'tasks', src: o('sea_turtle'), style: { right: '22.4%', top: 56, width: 110 }, wideOnly: true },
   { set: 0, slot: 'tasks', src: o('fish/fish_card_small'), style: { right: '34%', bottom: 26, width: 48 }, wideOnly: true },
 
-  // --- "최근 공지" 카드: 오른쪽 아래 산호와 불가사리
   { set: 0, slot: 'notices', src: o('coral_bottom_right'), style: { right: 0, bottom: 0, width: 114 } },
   { set: 0, slot: 'notices', src: o('starfish'), style: { right: 56, bottom: 2, width: 62 } },
 
-  // --- 사이드바: 메뉴 옆 물고기, 아래쪽 해초 · 산호
   { set: 0, slot: 'sidebar', src: o('fish/fish_sidebar_1'), style: { right: 56, top: 236, width: 64 } },
   { set: 0, slot: 'sidebar', src: o('fish/fish_sidebar_2'), style: { right: 46, top: 492, width: 64 } },
-  // 이 조각은 위쪽에 메뉴 글자가 같이 잘려 있어 아래 60% 만 보여 준다
   { set: 0, slot: 'sidebar', src: o('seaweed_sidebar_left'), style: { left: 0, bottom: 150, width: 120, clipPath: 'inset(40% 0 0 0)' }, tallOnly: true },
   { set: 0, slot: 'sidebar', src: o('seaweed_sidebar_right'), style: { right: 0, bottom: 176, width: 52 }, tallOnly: true },
   { set: 0, slot: 'sidebar', src: o('coral_pink_sidebar'), style: { right: 40, bottom: 150, width: 74 }, tallOnly: true },
@@ -149,31 +117,22 @@ const OCEAN: Placement[] = [
   { set: 0, slot: 'sidebar', src: o('seaweed_bottom_right'), style: { right: 0, bottom: 0, width: 56 } },
 ]
 
-/* ---------- 우주: 그림 파일 (Penpot "14 Theme · 우주" 의 "Screen · 홈 · 오브젝트 A + 거북이" 자리를 따름) ---------- */
-// 카드 안 자리는 Penpot 의 카드 너비(왼쪽 900 · 오른쪽 360px) 기준으로 잰 값이다.
 const SP = import.meta.glob<string>('../../assets/themes/space/*.png', { eager: true, import: 'default' })
+/** 우주 테마 그림 주소를 이름으로 찾는다. */
 const sp = (name: string) => SP[`../../assets/themes/space/${name}.png`]
 
 const SPACE: Placement[] = [
-  // --- 본문 맨 위: 성운 · 지구 · 위성 (카드 뒤)
   { set: 0, slot: 'header', src: sp('nebula'), style: { left: 376, top: -40, width: 560 }, drift: true },
-  // 지구: 닿으면 흔들리고 누르면 한 바퀴 · 위성: 끌어 던지면 빙 돌아 제자리로 (Playful.tsx)
   { set: 0, slot: 'header', src: sp('earth'), style: { left: 436, top: -150, width: 250 }, play: 'earth' },
   { set: 0, slot: 'header', src: sp('satellite'), style: { left: 276, top: 22, width: 130 }, wideOnly: true, play: 'satellite' },
-  // --- 화면 아래: 은하 (본문 뒤)
-  // 은하: 그림 속 원반 기울기 −29°, 짧은축/긴축 ≈ 0.38 (그림 알파의 주성분으로 잼). 기울기를 풀어 돌리고 다시 기울여, 원반이 제자리에서 돈다
   { set: 0, slot: 'page', src: sp('galaxy'), style: { left: 36, bottom: -18, width: 330 }, spin: { tilt: -29, squash: 0.38, period: 160, origin: '50% 47%' } },
-  // --- "이번 주 일정" 카드: 반짝이
   { set: 0, slot: 'schedule', src: sp('sparkles'), style: { right: 106, bottom: 4, width: 46 }, play: 'sparkles' },
-  // --- "최근 공지" 카드: 잠든 거북이
   { set: 0, slot: 'notices', src: sp('turtle_sleep_glow'), style: { right: 21, bottom: 0, width: 124 }, play: 'turtleSleep' },
-  // --- 사이드바: 망원경 · 인사하는 거북이 · 반짝이
   { set: 0, slot: 'sidebar', src: sp('telescope'), style: { left: 112, bottom: 128, width: 130 }, tallOnly: true, play: 'telescope' },
   { set: 0, slot: 'sidebar', src: sp('turtle_hello_glow'), style: { left: 12, bottom: 120, width: 104 }, tallOnly: true, play: 'turtleHello' },
   { set: 0, slot: 'sidebar', src: sp('sparkles'), style: { left: 196, bottom: 460, width: 44 }, tallOnly: true, play: 'sparkles' },
 ]
 
-/** 우주: 화면 곳곳에서 제각각 깜빡이는 별 (본문 뒤). 여섯 개에 하나는 큰 네 갈래 별 */
 const TWINKLES = Array.from({ length: 54 }, (_, i) => {
   const { left, top, transform } = scatter(i, 23)
   return { left, top, transform, big: i % 6 === 0, delay: -((i * 0.73) % 5), dur: 2.2 + (i % 5) * 0.7 }
@@ -185,10 +144,7 @@ const SETS: Partial<Record<ThemeId, ThemeObjectSet>> = {
   space: { glow: true, items: SPACE },
 }
 
-/**
- * 마우스가 닿으면 위쪽을 축으로 좌우로 흔들리다 멈추는 그림.
- * 그림은 본문 뒤에 깔려 눌리지 않으므로, 마우스 자리가 그림 안인지 직접 본다.
- */
+/** 마우스가 닿으면 위쪽을 축으로 좌우로 흔들리다 멈추는 그림을 그린다. 그림은 본문 뒤라 마우스가 그림 안인지 직접 본다. */
 function Swaying({ p }: { p: Placement }) {
   const ref = useRef<HTMLImageElement>(null)
   const [on, setOn] = useState(false)
@@ -214,20 +170,20 @@ function Swaying({ p }: { p: Placement }) {
   )
 }
 
-/* ---------- 끈에 매달린 장식: 끈을 점 여러 개로 두고 계산한다 ---------- */
-const ROPE_POINTS = 9 // 끈을 나눈 점 수 (고정점 포함)
-const GRAVITY = 0.22 // 한 프레임에 아래로 더하는 속도(px)
+const ROPE_POINTS = 9
+const GRAVITY = 0.22
 const DAMPING = 0.975
-const PUSH_MAX = 0.9 // 마우스로 한 번에 미는 최대 속도(px/프레임)
-const PUSH_GAP_MS = 350 // 마우스로 미는 간격 (이벤트마다 밀면 힘이 쌓여 너무 크게 돈다)
-const BREAK_HITS = 4 // 한 마디에 이만큼 클릭이 쌓이면 끊어진다
-/** 끈 색: 원래 그림의 끈(회색 테두리 + 흰 심). 많이 맞은 마디는 어둡고 가늘어진다 */
+const PUSH_MAX = 0.9
+const PUSH_GAP_MS = 350
+const BREAK_HITS = 4
 const ROPE_EDGE = '#8f9b94'
 const ROPE_CORE = '#ffffff'
 const ROPE_HURT = '#6b4a3a'
 
+/** 끈의 마디 점(지금 위치와 이전 위치). */
 type Pt = { x: number; y: number; px: number; py: number }
 
+/** 길이 len 의 끈이 곧게 늘어진 마디 점들을 만든다. */
 function restRope(len: number): Pt[] {
   return Array.from({ length: ROPE_POINTS }, (_, i) => {
     const y = (len * i) / (ROPE_POINTS - 1)
@@ -235,7 +191,7 @@ function restRope(len: number): Pt[] {
   })
 }
 
-/** 점 p 와 선분 ab 사이 거리 */
+/** 점과 선분 ab 사이 거리를 구한다. */
 function distToSeg(px: number, py: number, a: Pt, b: Pt) {
   const dx = b.x - a.x
   const dy = b.y - a.y
@@ -244,12 +200,8 @@ function distToSeg(px: number, py: number, a: Pt, b: Pt) {
 }
 
 /**
- * 고정점(끈 윗끝)에서 늘어진 끈 + 끝에 달린 장식.
- * - 끈은 점마다 중력 · 길이 제약(verlet)으로 계산한다. 장식은 끈 끝점에 붙어 마지막 마디의 기울기만큼 돈다.
- * - 마우스가 닿으면 움직인 쪽으로 살짝 밀린다.
- * - 클릭하면 클릭한 자리에서 가장 가까운 마디가 상한다(장식을 클릭하면 맨 아래 마디). 한 마디가 BREAK_HITS 번 상하면 거기서 끊어져,
- *   아래쪽 끈과 장식은 떨어지고 위쪽 끈은 남아 흔들린다 — 어디를 눌렀느냐에 따라 남는 끈 길이가 다르다.
- * - 다 멈추면 계산을 끈다 (가만히 있을 때는 CPU 를 쓰지 않는다). 새로 고치면 다시 매달린다.
+ * 끈에 매달린 장식을 그린다. 끈은 verlet 으로 계산하고, 마우스가 닿으면 밀리며
+ * 클릭으로 한 마디가 여러 번 상하면 끊어져 아래쪽이 떨어진다.
  */
 function Hanging({ p, rope, animate }: { p: Placement; rope: Rope; animate: boolean }) {
   const len = 40 - rope.top
@@ -260,11 +212,11 @@ function Hanging({ p, rope, animate }: { p: Placement; rope: Rope; animate: bool
   const img = useRef<HTMLImageElement>(null)
   const pts = useRef<Pt[]>(restRope(len))
   const hits = useRef<number[]>(Array(ROPE_POINTS - 1).fill(0))
-  const cut = useRef(-1) // 끊어진 마디 번호 (-1 = 안 끊김)
+  const cut = useRef(-1)
   const fallen = useRef(false)
   const raf = useRef(0)
   const width = typeof p.style.width === 'number' ? p.style.width : 60
-  const PAD = 60 // 끈을 그릴 SVG 는 장식 폭보다 넓게 (흔들리면 옆으로 나간다)
+  const PAD = 60
 
   const draw = () => {
     const ps = pts.current
@@ -305,7 +257,6 @@ function Hanging({ p, rope, animate }: { p: Placement; rope: Rope; animate: bool
       q.y += vy + GRAVITY
       energy += vx * vx + vy * vy
     }
-    // 길이 제약: 고정점(0)은 움직이지 않고, 끝점(장식)은 무거워서 덜 움직인다. 끊어진 마디는 건너뛴다
     for (let k = 0; k < 8; k++) {
       for (let i = 0; i < ps.length - 1; i++) {
         if (i === cut.current) continue
@@ -326,7 +277,6 @@ function Hanging({ p, rope, animate }: { p: Placement; rope: Rope; animate: bool
     }
     draw()
     if (cut.current >= 0 && !fallen.current) {
-      // 떨어지는 장식이 화면(헤더) 밖으로 나가면 지운다
       if (ps[ps.length - 1].y > 260) {
         fallen.current = true
         if (img.current) img.current.style.display = 'none'
@@ -357,7 +307,6 @@ function Hanging({ p, rope, animate }: { p: Placement; rope: Rope; animate: bool
     if (!animate) return
     let lastX = 0
     let lastPush = 0
-    /** 마우스 자리가 끈 · 장식 위인지. 끈 위면 가장 가까운 마디 번호, 장식 위면 맨 아래 마디 */
     const pick = (e: MouseEvent): number => {
       const bx = box.current?.getBoundingClientRect()
       if (!bx || fallen.current) return -1
@@ -396,12 +345,10 @@ function Hanging({ p, rope, animate }: { p: Placement; rope: Rope; animate: bool
       if (i < 0) return
       hits.current[i] += 1
       const ps = pts.current
-      // 맞으면 튕긴다
       const kick = (Math.random() < 0.5 ? -1 : 1) * 0.6
       for (let j = 1; j < ps.length; j++) ps[j].px -= (kick * j) / (ps.length - 1)
       if (hits.current[i] >= BREAK_HITS && cut.current < 0) {
         cut.current = i
-        // 끊어진 아래쪽은 살짝 튀어 오르며 떨어진다
         for (let j = i + 1; j < ps.length; j++) ps[j].py += 1.5
       }
       draw()
@@ -435,9 +382,9 @@ function Hanging({ p, rope, animate }: { p: Placement; rope: Rope; animate: bool
   )
 }
 
-/** 물결 한 줄: 같은 모양이 두 번 이어진 그림을 옆으로 천천히 밀어 끊김 없이 흐르게 한다 */
 const WAVE_TOP = 'M0 0H1200V30Q1050 60 900 30T600 30T300 30T0 30Z'
 const WAVE_BOTTOM = 'M0 60H1200V30Q1050 0 900 30T600 30T300 30T0 30Z'
+/** 바다 물결 한 겹을 SVG 로 그린다. */
 function Wave({ d, className }: { d: string; className: string }) {
   return (
     <svg className={className} viewBox="0 0 1200 60" preserveAspectRatio="none">
@@ -446,7 +393,7 @@ function Wave({ d, className }: { d: string; className: string }) {
   )
 }
 
-/** 바다 테마 카드 안의 꿀렁이는 물결 (카드 내용 뒤). light 는 밝은 카드용 */
+/** 바다 테마 카드 안 내용 뒤에 꿀렁이는 물결을 그린다(light 는 밝은 카드용). */
 function CardWaves({ light }: { light?: boolean }) {
   return (
     <div className={`${s.waves} ${light ? s.wavesLight : ''}`} aria-hidden>
@@ -458,10 +405,9 @@ function CardWaves({ light }: { light?: boolean }) {
   )
 }
 
-/** 그 자리에 놓을 오브젝트를 그린다 (켜진 묶음만) */
+/** 그 자리(slot)에 지금 테마의 켜진 오브젝트 묶음을 그린다. 앱 레이아웃 · 사이드바 · 홈 화면이 쓴다. */
 export function ThemeObjects({ slot }: { slot: ObjectSlot }) {
   const { active, objects, effects } = useTheme()
-  // 만지면 반응하는 것은 마우스 효과가 켜져 있고 움직임 줄이기가 꺼져 있을 때만
   const live = effects && !prefersReducedMotion()
   const set = SETS[active]
   const items = (set?.items ?? []).filter((p) => p.slot === slot && objects[p.set])
@@ -488,13 +434,11 @@ export function ThemeObjects({ slot }: { slot: ObjectSlot }) {
           <img key={i} src={p.src} alt="" draggable={false} className={size} style={p.style} />
         )
       })}
-      {/* 우주: 깜빡이는 별 */}
       {slot === 'page' &&
         active === 'space' &&
         TWINKLES.map((t, i) => (
           <span key={`star${i}`} className={`${s.star} ${t.big ? s.starBig : ''}`} style={{ left: t.left, top: t.top, transform: t.transform, animationDelay: `${t.delay}s`, animationDuration: `${t.dur}s` }} />
         ))}
-      {/* 가만히 있어도 내리는 눈 (두 겹) */}
       {slot === 'page' && active === 'christmas' && (
         <>
           <span className={`${s.snowfall} ${s.snowfallFar}`} />

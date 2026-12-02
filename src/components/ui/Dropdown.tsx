@@ -1,41 +1,35 @@
-// 테마 색을 따르는 드롭다운 (브라우저 기본 <select> 목록 대신).
-// - 누르면(또는 Enter · Space · ↓) 목록이 열린다. ↑↓ · Home · End 로 옮기고 Enter · Space 로 고른다. Esc · Tab 으로 닫힌다.
-// - 글자를 치면 그 글자로 시작하는 항목으로 간다 (type-ahead). searchable 이면 맨 위에 찾기 칸이 있다.
-// - 목록은 body 에 붙여(portal) 창 · 카드 밖으로 잘리지 않게 하고, 마우스 효과 캔버스(z-index 60)보다 위에 띄운다.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Search } from 'lucide-react'
 import s from './Dropdown.module.css'
 
+// @jbkim4040
+/** 드롭다운 선택지 하나. */
 export type DropdownOption<T> = {
   value: T
   label: string
-  /** 이름 앞에 놓을 것 (아바타 등) */
   leading?: ReactNode
-  /** 이름 옆의 흐린 글자 (역할 · 팀 등) */
   meta?: string
 }
 
+/** 드롭다운 속성. */
 type DropdownProps<T> = {
   value: T
   options: DropdownOption<T>[]
   onChange: (v: T) => void
-  /** 읽어 주는 이름 */
   label: string
-  /** 버튼 안에 그릴 것. 없으면 고른 항목의 이름 */
   trigger?: (selected: DropdownOption<T> | undefined, open: boolean) => ReactNode
   triggerClassName?: string
   triggerStyle?: CSSProperties
   disabled?: boolean
-  /** 찾기 칸: true · false, 'auto' 면 항목이 7개보다 많을 때 */
   searchable?: boolean | 'auto'
-  /** 목록 최소 너비(px). 없으면 버튼 너비 */
   menuWidth?: number
 }
 
 const GAP = 6
 const MAX_H = 320
 
+/** 값 하나를 고르는 드롭다운. 검색 칸 · 직접 만든 트리거를 쓸 수 있고, 구성원 고르기 · 작업 목록 등이 쓴다. */
 export function Dropdown<T>({ value, options, onChange, label, trigger, triggerClassName, triggerStyle, disabled, searchable = false, menuWidth }: DropdownProps<T>) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -63,7 +57,6 @@ export function Dropdown<T>({ value, options, onChange, label, trigger, triggerC
     const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
     const below = window.innerHeight - r.bottom - GAP - 8
     const above = r.top - GAP - 8
-    // 아래 자리가 모자라고 위가 더 넓으면 위로 연다
     if (below < Math.min(MAX_H, 200) && above > below) setPos({ left, bottom: window.innerHeight - r.top + GAP, width, maxH: Math.min(MAX_H, above) })
     else setPos({ left, top: r.bottom + GAP, width, maxH: Math.min(MAX_H, below) })
   }
@@ -85,14 +78,12 @@ export function Dropdown<T>({ value, options, onChange, label, trigger, triggerC
     close()
   }
 
-  // 열리면 목록(또는 찾기 칸)으로 초점을 옮긴다
   useLayoutEffect(() => {
     if (!open) return
     if (withSearch) search.current?.focus()
     else list.current?.focus()
   }, [open, withSearch])
 
-  // 바깥을 누르거나 스크롤 · 크기가 바뀌면
   useEffect(() => {
     if (!open) return
     const down = (e: PointerEvent) => {
@@ -114,7 +105,6 @@ export function Dropdown<T>({ value, options, onChange, label, trigger, triggerC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  // 고른 칸이 보이게 스크롤
   useEffect(() => {
     if (!open) return
     list.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -127,7 +117,6 @@ export function Dropdown<T>({ value, options, onChange, label, trigger, triggerC
     t.at = now
     const q = t.text.toLowerCase()
     const n = shown.length
-    // 같은 글자를 거듭 치면 다음 항목으로
     const start = t.text.length === 1 ? active + 1 : active
     for (let k = 0; k < n; k++) {
       const i = (start + k) % n
@@ -159,7 +148,6 @@ export function Dropdown<T>({ value, options, onChange, label, trigger, triggerC
       e.preventDefault()
       openMenu()
     } else if (!open && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      // 닫힌 채로 글자를 치면 그 항목을 바로 고른다 (기본 select 처럼)
       const i = typeAhead(e.key)
       if (i >= 0 && shown[i]) onChange(shown[i].value)
     }

@@ -14,9 +14,10 @@ import type { SelectedMember } from './types'
 import a from '../admin.module.css'
 import s from './AccountActionsCard.module.css'
 
+// @jemin6372
+/** 계정 조치 카드가 받는 값이다. 고른 구성원 · 방금 발급해 한 번만 보여 줄 임시 비밀번호와 각 조치 콜백을 담는다. */
 type Props = {
   member: SelectedMember
-  /** 방금 발급한 임시 비밀번호 (한 번만 보여 준다) */
   tempPw: string | null
   onIssueTempPw: () => void
   onUnlock: () => void
@@ -33,7 +34,7 @@ const INVITATION_TEXT: Record<InvitationView['status'], string> = {
   COMPLETED: '초대 링크로 비밀번호를 정함',
 }
 
-/** 고른 구성원의 초대 메일 상태 (3-10) — 다시 보내면 새로 읽는다 */
+/** 고른 구성원의 초대 메일 상태를 불러온다. 다시 보내면 reload 로 새로 읽는다. */
 function useInvitation(memberId: number) {
   const [view, setView] = useState<InvitationView | null>(null)
   const [tick, setTick] = useState(0)
@@ -49,7 +50,10 @@ function useInvitation(memberId: number) {
   return { view, reload: () => setTick((t) => t + 1), setView }
 }
 
-/** 계정 조치: 임시 비밀번호 · 초대 메일 · 잠금 해제 · 졸업/퇴실 · 비활성화 */
+/**
+ * 고른 구성원의 계정 조치(임시 비밀번호 · 초대 메일 · 잠금 해제 · 졸업/퇴실 · 비활성화) 버튼 카드를 그린다.
+ * 관리 › 구성원 화면(AdminMembersPage)이 오른쪽에 둔다.
+ */
 export function AccountActionsCard({ member: sel, tempPw, onIssueTempPw, onUnlock, onGraduate, onToggleEnabled }: Props) {
   const mailEnabled = useInvitationPolicy().data?.mailEnabled ?? false
   const invitation = useInvitation(sel.memberId)
@@ -61,7 +65,6 @@ export function AccountActionsCard({ member: sel, tempPw, onIssueTempPw, onUnloc
     try {
       invitation.setView(await resendInvitation(sel.memberId))
       setInviteMsg('새 링크를 보냈어요. 옛 링크는 더 쓸 수 없어요.')
-      // 메일은 서버가 커밋 뒤 보낸다 — 잠시 뒤 상태를 다시 읽는다
       window.setTimeout(invitation.reload, 2500)
     } catch (e) {
       setInviteMsg(errorText(e, '초대 메일을 다시 보내지 못했어요.'))
@@ -115,7 +118,6 @@ export function AccountActionsCard({ member: sel, tempPw, onIssueTempPw, onUnloc
           onClick={onUnlock}
         />
       )}
-      {/* 실서버: 이미 졸업 · 퇴실한 사람은 처리할 수 없다 (M018) */}
       {(!sel.graduated || !isLive()) && (
         <ListItem
           leading={<Archive size={18} className={s.red} />}

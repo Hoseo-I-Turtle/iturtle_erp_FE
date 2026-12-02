@@ -14,6 +14,8 @@ import {
 import f from '../../../components/form/form.module.css'
 import s from './MemberAddModal.module.css'
 
+// @jemin6372
+/** 새 구성원의 구분(교수 · 학생 · 인턴) 값이다. */
 type MemberType = NewMember['memberType']
 const TYPES: { value: MemberType; label: string }[] = [
   { value: 'PROFESSOR', label: '교수' },
@@ -21,9 +23,10 @@ const TYPES: { value: MemberType; label: string }[] = [
   { value: 'INTERN', label: '인턴' },
 ]
 const TYPE_LABEL: Record<MemberType, string> = { PROFESSOR: '교수', STUDENT: '학생', INTERN: '인턴' }
+/** 한국 시간 기준 오늘 날짜를 YYYY-MM-DD 로 돌려준다. */
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
 
-/** 입력이 멈춘 뒤 확인 (300ms) */
+/** 로그인 ID · 학번 입력이 300ms 멈추면 서버에 중복을 확인하고 결과를 돌려준다. */
 function useIdCheck(loginId: string, studentNumber: string) {
   const [check, setCheck] = useState<IdentifierCheck | null>(null)
   useEffect(() => {
@@ -43,9 +46,8 @@ function useIdCheck(loginId: string, studentNumber: string) {
 }
 
 /**
- * 구성원 추가 (Penpot 06 "구성원 추가", 3-1). 두 가지 중 하나:
- * - 처음 비밀번호: 서버가 만들고 이 화면에서 한 번만 보여 준다. 첫 로그인 때 새 비밀번호로 바꾸게 한다 (/account/password).
- * - 초대 메일: 24시간 일회용 링크(/account/setup#token=…)를 메일로 보낸다. 메일 설정이 꺼져 있으면(3-9) 고를 수 없다.
+ * 구성원 추가 모달이다. 처음 비밀번호(서버가 만들어 한 번만 보여 주고 첫 로그인 때 바꾸게 함)나 초대 메일(24시간 일회용 링크) 중 하나로 계정을 만든다.
+ * 메일 설정이 꺼져 있으면 초대 메일은 고를 수 없다.
  */
 export function MemberAddModal({ onClose }: { onClose: () => void }) {
   const presets = useAddMemberPresets().data ?? []
@@ -59,7 +61,6 @@ export function MemberAddModal({ onClose }: { onClose: () => void }) {
   const [phone, setPhone] = useState('')
   const [memberType, setMemberType] = useState<MemberType>('STUDENT')
   const [joinedOn, setJoinedOn] = useState(today())
-  /** undefined 면 구분의 기본 프리셋을 따른다, null 이면 프리셋 없이 */
   const [presetPick, setPresetPick] = useState<string | null | undefined>(undefined)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,10 +69,8 @@ export function MemberAddModal({ onClose }: { onClose: () => void }) {
 
   const check = useIdCheck(loginId.trim(), studentNumber.trim())
 
-  // 프리셋을 직접 고르지 않았으면 구분의 기본 프리셋 (구분을 바꾸면 다시 기본으로)
   const presetId = presetPick === undefined ? (presets.find((p) => p.defaultFor === TYPE_LABEL[memberType])?.id ?? null) : presetPick
   const preset = presets.find((p) => p.id === presetId) ?? null
-  // 인턴은 번호를 비워 두면 서버가 제안한 다음 인턴 번호를 쓴다
   const suggested = memberType === 'INTERN' ? (check?.suggestedInternNumber ?? '') : ''
   const number = studentNumber.trim() || suggested
   const idState = loginId.trim() && check?.loginId ? check.loginId : null
@@ -82,7 +81,6 @@ export function MemberAddModal({ onClose }: { onClose: () => void }) {
     if (!name.trim()) list.push('이름')
     if (!/^[a-z][a-z0-9._-]{3,29}$/.test(loginId.trim())) list.push('아이디')
     if (!/^[A-Z0-9]{1,20}$/.test(number)) list.push('구성원 번호')
-    // Cloudflare 가입 이메일은 필수 (ERP-35)
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) list.push('Cloudflare 가입 이메일')
     if (phone.trim() && !/^[0-9-]{9,20}$/.test(phone.trim())) list.push('연락처')
     if (!joinedOn) list.push('입실일')
@@ -379,7 +377,10 @@ export function MemberAddModal({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** 관리 · 구성원 탭 머리의 "구성원 추가" 버튼 + 모달 */
+/**
+ * "구성원 추가" 버튼을 그리고 누르면 구성원 추가 모달을 연다.
+ * 관리 화면 틀(AdminLayout)이 구성원 탭 머리에 둔다.
+ */
 export function MemberAddButton({ label }: { label: string }) {
   const [open, setOpen] = useState(false)
   return (

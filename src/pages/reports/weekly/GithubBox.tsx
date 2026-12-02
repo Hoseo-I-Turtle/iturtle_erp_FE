@@ -2,7 +2,11 @@ import { GitBranch, GitCommitHorizontal, RefreshCw } from 'lucide-react'
 import type { GithubActivity } from '../../../api/content'
 import s from '../WeeklyReportPage.module.css'
 
-/** GitHub 전체 합계와 프로젝트 칸에 표시할 수 없는 활동 */
+// @jemin6372
+/**
+ * 그 주 GitHub 활동 합계와 프로젝트 칸에 넣지 못한 활동을 보여 준다.
+ * 주간 보고 화면과 남의 보고 보기가 쓴다.
+ */
 export function GithubBox({ g, onRefresh }: { g: GithubActivity; onRefresh?: () => void }) {
   const otherRows = g.rows.filter((row) => row.projectKey === null)
   return (

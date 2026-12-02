@@ -6,7 +6,11 @@ import type { Submission } from '../../../mocks/reports'
 import { STATE_LABEL, type SubmissionState } from './constants'
 import s from '../WeeklyReportPage.module.css'
 
-/** 오른쪽: 그 주 제출 비율 막대 · 아직 안 낸 사람 */
+// @jemin6372
+/**
+ * 그 주 제출 비율을 막대로, 아직 내지 않은 사람을 목록으로 보여 준다.
+ * 주간 보고 화면 오른쪽 칸이 쓴다.
+ */
 export function SubmissionSummaryCard({ weekLabel, submissions }: { weekLabel: string; submissions: Submission[] }) {
   const total = submissions.length
   const count = (st: SubmissionState) => submissions.filter((x) => x.state === st).length
@@ -38,7 +42,10 @@ export function SubmissionSummaryCard({ weekLabel, submissions }: { weekLabel: s
   )
 }
 
-/** 오른쪽: 지난 주 내 보고에 달린 코멘트 */
+/**
+ * 지난 주 내 보고에 달린 코멘트를 불러와 보여 준다.
+ * 주간 보고 화면 오른쪽 칸이 쓴다.
+ */
 export function LastWeekCommentCard({ last }: { last: Resource<LastWeek> }) {
   return (
     <Card>

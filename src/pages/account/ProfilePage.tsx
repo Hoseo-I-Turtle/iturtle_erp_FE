@@ -25,6 +25,8 @@ import s from './ProfilePage.module.css'
 
 const MAX_PHOTO = 5 * 1024 * 1024
 
+// @jemin6372 @jbkim4040 @gaeul2854
+/** 내 정보 화면. 프로필을 불러오는 동안 · 오류를 보여 주고 다 받으면 편집 화면을 그린다. */
 export function ProfilePage() {
   const res = useMyProfile()
   return (
@@ -37,6 +39,7 @@ export function ProfilePage() {
   )
 }
 
+/** 내 정보 편집 화면: 프로필 저장 · 사진 올리기와 지우기 · GitHub 연결 · 알림 받기 설정을 맡는다. */
 function ProfileView({ data }: { data: ProfileData }) {
   const [form, setForm] = useState(data.form)
   const [saved, setSaved] = useState(data.form)
@@ -46,10 +49,8 @@ function ProfileView({ data }: { data: ProfileData }) {
   const [photoError, setPhotoError] = useState('')
   const [uploading, setUploading] = useState(false)
   const [github, setGithub] = useState(data.github)
-  // GitHub 연결에서 돌아왔을 때 (?github=linked | error&code=)
   const [githubMsg, setGithubMsg] = useState(() => githubLinkResult(window.location.search))
   const [params, setParams] = useSearchParams()
-  // 결과는 한 번만 보여 주고 주소에서 지운다 (새로고침해도 다시 뜨지 않게)
   useEffect(() => {
     if (!params.has('github')) return
     const next = new URLSearchParams(params)
@@ -62,7 +63,6 @@ function ProfileView({ data }: { data: ProfileData }) {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
-  // Cloudflare 가입 이메일 (ERP-35): 있던 것은 비울 수 없다 (M044)
   const emailOk = form.email ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) : !saved.email
   const phoneOk = !form.phone || /^[0-9-]{9,20}$/.test(form.phone)
 
@@ -74,7 +74,7 @@ function ProfileView({ data }: { data: ProfileData }) {
     const prev = photo
     const preview = URL.createObjectURL(file)
     setPhoto(preview)
-    setMyPhoto(preview) // 사이드바 · 구성원 목록의 내 사진도 곧바로
+    setMyPhoto(preview)
     setUploading(true)
     try {
       const url = await whenLive(() => uploadProfilePhoto(data.memberId, file))
@@ -83,7 +83,6 @@ function ProfileView({ data }: { data: ProfileData }) {
         setMyPhoto(url)
       }
     } catch (e) {
-      // 실패하면 이전 사진 그대로 (1-3)
       setPhoto(prev)
       setMyPhoto(prev)
       setPhotoError(errorText(e, '사진을 올리지 못했어요. 다시 시도해 주세요.'))
@@ -127,7 +126,6 @@ function ProfileView({ data }: { data: ProfileData }) {
   }
 
   const linkGithub = () => {
-    // 실서버: GitHub 로 페이지 이동 (G-1). 돌아오면 ?github= 로 결과를 알려 준다
     if (isLive()) {
       keepModeAcrossReload()
       return window.location.assign(githubLinkStartUrl())

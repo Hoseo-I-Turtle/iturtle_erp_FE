@@ -14,7 +14,8 @@ const STEPS = [
   { title: '첫 로그인', desc: '연구실 망(Cloudflare)에서 로그인하고 비밀번호를 바꿔요' },
 ]
 
-/** 공개 사이트의 인턴 가입 신청 (로그인 없이) */
+// @jemin6372 @gaeul2854
+/** 공개 사이트의 인턴 가입 신청 화면(로그인 없이 연다). */
 export function SignupPage() {
   const [f, setF] = useState({ name: '', studentNo: '', loginId: '', email: '', phone: '', reason: '' })
   const [agree, setAgree] = useState(false)
@@ -23,7 +24,6 @@ export function SignupPage() {
   const [error, setError] = useState('')
 
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  // 백엔드 CredentialPolicyService 의 로그인 ID 규칙: 영문 소문자로 시작, 영문 소문자 · 숫자 · . _ - 4~30자
   const idFormat = /^[a-z][a-z0-9._-]{3,29}$/.test(f.loginId)
   const studentNoOk = !f.studentNo || /^[0-9]{1,20}$/.test(f.studentNo)
   const phoneOk = /^[0-9-]{9,20}$/.test(f.phone)
@@ -35,7 +35,6 @@ export function SignupPage() {
     setError('')
     if (getDataMode() === 'live') {
       try {
-        // 8-1 SignupApplyRequest: studentNumber · desiredLoginId (로그인 · CSRF 없는 공개 경로)
         await api<{ receivedAt: string }>('/public/v1/signup-applications', {
           method: 'POST',
           root: true,
@@ -95,7 +94,6 @@ export function SignupPage() {
                   희망 로그인 ID
                   <span className={s.withBadge}>
                     <input className={s.input} value={f.loginId} onChange={(e) => setF({ ...f, loginId: e.target.value.toLowerCase() })} maxLength={30} required />
-                    {/* 바깥에서 계정 ID 를 알아낼 수 없도록 사용 여부는 알려 주지 않고 형식만 본다 (API 명세 S5) */}
                     {f.loginId &&
                       (idFormat ? (
                         <span className={`${s.pill} ${s.pillOk}`}>

@@ -19,7 +19,11 @@ import a from './admin.module.css'
 import g from './GithubPage.module.css'
 import s from './CloudflarePage.module.css'
 
-/** 관리 › Cloudflare (ERP-37 · 38): 접속 허용 목록(Access 정책 iturtle-members), Gateway 규칙(VPN · SSH), SSH 허용 목록과 동기화 상태 */
+// @jemin6372
+/**
+ * 관리 › Cloudflare 화면이다. 접속 허용 목록을 불러와 다 받으면 본문을 그린다.
+ * 라우터(App)가 관리 메뉴에 둔다.
+ */
 export function CloudflarePage() {
   const res = useCloudflareAccess()
   return (
@@ -29,6 +33,7 @@ export function CloudflarePage() {
   )
 }
 
+/** Access 허용 목록 · Gateway 규칙 · SSH 허용 목록과 동기화 상태를 보여 주고, 지금 맞추기 버튼으로 동기화를 다시 돌린다. */
 function CloudflareView({ data, res }: { data: CloudflareAccess; res: Resource<CloudflareAccess> }) {
   const [syncing, setSyncing] = useState(false)
   const [err, setErr] = useState('')
@@ -156,7 +161,7 @@ function CloudflareView({ data, res }: { data: CloudflareAccess; res: Resource<C
 
 const TARGET_LABEL: Record<string, string> = { VPN: 'lab.iturtle.win 접속 (구성원 모두)', SSH: '서버 SSH (허용 목록만)' }
 
-/** Gateway 방화벽 규칙 (ERP-38): 목록에 없는 사람을 막는 규칙이라 이메일이 곧 허용 목록 */
+/** Gateway 방화벽 규칙(VPN · SSH)을 보여 준다. 목록에 없는 사람을 막는 규칙이라 이메일 목록이 곧 허용 목록이다. */
 function GatewayCard({ policies }: { policies: CloudflarePolicy[] }) {
   return (
     <Card>
@@ -204,7 +209,7 @@ function GatewayCard({ policies }: { policies: CloudflarePolicy[] }) {
   )
 }
 
-/** SSH 허용 목록 (ERP-38): 여기 있는 구성원 이메일이 lab_server_ssh 에 들어간다. 비활성이 되면 목록에서도 지운다 */
+/** SSH 허용 목록을 보여 준다. 여기 있는 구성원 이메일이 lab_server_ssh 에 들어가고, 비활성이 되면 목록에서도 빠진다. */
 function SshCard({ data, res }: { data: CloudflareAccess; res: Resource<CloudflareAccess> }) {
   const members = useAdminMembers()
   const list = data.sshMembers ?? []

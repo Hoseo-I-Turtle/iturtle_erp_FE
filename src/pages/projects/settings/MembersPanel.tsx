@@ -17,12 +17,18 @@ import { MEMBER_TYPE_NAME, type MemberType } from '../../../mocks/members'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 import s from './panels.module.css'
 
+// @jemin6372
+/** 참여자 패널이 받는 프로젝트 설정 · 설정 바꾸기 · 다시 읽기 동작이다. */
 type Props = { settings: ProjectSettings; onChange: (p: Partial<ProjectSettings>) => void; onReload: () => void }
 
 const ROLE_NAME = { MANAGER: '프로젝트 관리자', MEMBER: '참여자', FORMER: '이전 참여자' } as const
+/** 구성원 종류 코드를 화면에 보일 이름으로 바꾸고, 모르는 코드는 그대로 둔다. */
 const typeName = (t: string) => MEMBER_TYPE_NAME[t as MemberType] ?? t
 
-/** 설정 › 참여자 (P-6 더하기 · P-7 역할 · P-8 빼기 · P-8a 맡은 일 태그). 관리자는 최소 1명 (P010) */
+/**
+ * 참여자를 더하고 역할을 바꾸고 빼며 맡은 일 태그를 고친다. 관리자는 최소 1명 남긴다.
+ * 프로젝트 설정 화면이 쓴다.
+ */
 export function MembersPanel({ settings, onChange, onReload }: Props) {
   const options = useCreateOptions()
   const [adding, setAdding] = useState(false)
@@ -37,7 +43,6 @@ export function MembersPanel({ settings, onChange, onReload }: Props) {
   const managers = active.filter((m) => m.role === 'MANAGER').length
   const suggestions = useTagSuggestions(settings.projectKey)
   const meId = options.data?.meId
-  // 맡은 일 태그는 권한과 상관없다: 본인은 자기 것을, 프로젝트 관리자는 누구 것이든 고친다
   const canTag = (m: SettingsMember) => settings.status !== 'ARCHIVED' && (settings.canManage || m.memberId === meId)
 
   const activeIds = new Set(active.map((m) => m.memberId))
@@ -55,7 +60,6 @@ export function MembersPanel({ settings, onChange, onReload }: Props) {
       .finally(() => setBusy(null))
   }
 
-  /** 고른 값: MANAGER · MEMBER, 또는 프로젝트 역할 'R<id>' (참여자 + 그 역할, ERP-27) */
   const role = (m: SettingsMember, value: string) => {
     const customRoleId = value.startsWith('R') ? Number(value.slice(1)) : null
     const r = value === 'MANAGER' ? 'MANAGER' : 'MEMBER'
@@ -64,7 +68,6 @@ export function MembersPanel({ settings, onChange, onReload }: Props) {
   const roleValue = (m: SettingsMember) => (m.role === 'MEMBER' && m.customRoleId !== null ? `R${m.customRoleId}` : m.role)
   const roleName = (m: SettingsMember) =>
     settings.customRoles.find((r) => m.role === 'MEMBER' && r.roleId === m.customRoleId)?.name ?? ROLE_NAME[m.role]
-  /** 확인 창에서 고른 사람에게 끝나지 않은 담당 작업을 넘기고 뺀다 (없으면 담당 없음) */
   const remove = (m: SettingsMember, tasks: { taskKey: string; title: string; status: string }[], handoverTo: number | null) =>
     run(
       m.memberId,
@@ -77,7 +80,6 @@ export function MembersPanel({ settings, onChange, onReload }: Props) {
   const tag = (m: SettingsMember, tags: string[]) =>
     run(
       m.memberId,
-      // 실서버: 저장한 뒤 참여자 · 자동 완성을 새로 불러온다 (서버가 정리한 태그로)
       () => setMemberTags(settings.projectKey, m.memberId, tags).then((r) => (suggestions.reload(), r)),
       () => {
         setMockTags(m.name, tags)

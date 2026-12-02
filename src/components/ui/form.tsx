@@ -1,22 +1,22 @@
-// 만들기 · 고치기 화면이 같이 쓰는 입력 요소 (Penpot "06 Screens · 추가" 의 폼 모양)
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 import { Check, Search, type LucideIcon } from 'lucide-react'
 import s from './form.module.css'
 
+// @gaeul2854
+/** 참인 클래스 이름만 공백으로 잇는다. */
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
 
-/* ---------- Field: 라벨 + 입력 + 도움말 ---------- */
+/** 입력 칸 묶음 속성(라벨 · 필수 · 도움말 · 오류). */
 type FieldProps = {
   label: string
   required?: boolean
-  /** 라벨 옆 작은 글 */
   hint?: ReactNode
-  /** 입력 아래 도움말 · 오류 */
   help?: ReactNode
   error?: string | null
   className?: string
   children: ReactNode
 }
+/** 라벨 + 입력 + 도움말 · 오류를 한 묶음으로 그린다. */
 export function Field({ label, required, hint, help, error, className, children }: FieldProps) {
   return (
     <div className={cx(s.field, className)}>
@@ -31,15 +31,15 @@ export function Field({ label, required, hint, help, error, className, children 
   )
 }
 
-/* ---------- TextInput ---------- */
+/** 한 줄 입력 속성(값을 문자열로 돌려준다). */
 type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
   value: string
   onChange: (v: string) => void
   icon?: LucideIcon
-  /** 오른쪽 끝 (글자 수 등) */
   trailing?: ReactNode
   invalid?: boolean
 }
+/** 아이콘 · 뒤 꾸밈을 붙일 수 있는 한 줄 입력을 그린다. */
 export function TextInput({ value, onChange, icon: Icon, trailing, invalid, className, ...rest }: TextInputProps) {
   return (
     <label className={cx(s.input, invalid && s.invalid, className)}>
@@ -50,12 +50,13 @@ export function TextInput({ value, onChange, icon: Icon, trailing, invalid, clas
   )
 }
 
-/* ---------- TextArea ---------- */
+/** 여러 줄 입력 속성. */
 type TextAreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> & {
   value: string
   onChange: (v: string) => void
   invalid?: boolean
 }
+/** 여러 줄 입력을 그린다. */
 export function TextArea({ value, onChange, invalid, className, rows = 3, ...rest }: TextAreaProps) {
   return (
     <textarea
@@ -68,16 +69,16 @@ export function TextArea({ value, onChange, invalid, className, rows = 3, ...res
   )
 }
 
-/* ---------- ToggleChip: 켜고 끄는 알약 (대상 · 옵션 고르기) ---------- */
+/** 켜고 끄는 알약 속성. */
 type ToggleChipProps = {
   on: boolean
   onClick: () => void
   icon?: LucideIcon
-  /** 켜졌을 때 체크 표시 */
   check?: boolean
   children: ReactNode
   disabled?: boolean
 }
+/** 대상 · 옵션을 켜고 끄는 알약 버튼을 그린다. */
 export function ToggleChip({ on, onClick, icon: Icon, check, children, disabled }: ToggleChipProps) {
   return (
     <button type="button" className={cx(s.toggle, on && s.toggleOn)} aria-pressed={on} onClick={onClick} disabled={disabled}>
@@ -87,7 +88,7 @@ export function ToggleChip({ on, onClick, icon: Icon, check, children, disabled 
   )
 }
 
-/* ---------- OptionCard: 큰 선택 카드 (둘 중 하나 고르기) ---------- */
+/** 큰 선택 카드 속성. */
 type OptionCardProps = {
   on: boolean
   onClick: () => void
@@ -97,6 +98,7 @@ type OptionCardProps = {
   badge?: ReactNode
   disabled?: boolean
 }
+/** 둘 중 하나를 고르는 큰 선택 카드를 그린다. */
 export function OptionCard({ on, onClick, icon: Icon, title, desc, badge, disabled }: OptionCardProps) {
   return (
     <button type="button" className={cx(s.option, on && s.optionOn)} aria-pressed={on} onClick={onClick} disabled={disabled}>
@@ -112,12 +114,12 @@ export function OptionCard({ on, onClick, icon: Icon, title, desc, badge, disabl
   )
 }
 
-/* ---------- FormRow: 입력을 가로로 나란히 ---------- */
+/** 입력들을 가로로 나란히 놓는다. */
 export function FormRow({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cx(s.row, className)}>{children}</div>
 }
 
-/* ---------- FormActions: 아래 버튼 줄 (왼쪽 안내 + 오른쪽 버튼) ---------- */
+/** 폼 아래 버튼 줄(왼쪽 안내 + 오른쪽 버튼)을 그린다. */
 export function FormActions({ note, children }: { note?: ReactNode; children: ReactNode }) {
   return (
     <div className={s.actions}>
@@ -127,7 +129,7 @@ export function FormActions({ note, children }: { note?: ReactNode; children: Re
   )
 }
 
-/* ---------- InlineError: 저장 실패 안내 ---------- */
+/** 저장 실패 안내를 그린다. */
 export function FormError({ children }: { children: ReactNode }) {
   if (!children) return null
   return (
@@ -137,8 +139,9 @@ export function FormError({ children }: { children: ReactNode }) {
   )
 }
 
-/* ---------- SearchBox: 목록 위 검색창 ---------- */
+/** 검색창 속성. */
 type SearchBoxProps = { value: string; onChange: (v: string) => void; placeholder: string; width?: number; className?: string }
+/** 목록 위 검색창을 그린다. */
 export function SearchBox({ value, onChange, placeholder, width = 260, className }: SearchBoxProps) {
   return (
     <label className={cx(s.searchBox, className)} style={{ width }}>
@@ -148,8 +151,9 @@ export function SearchBox({ value, onChange, placeholder, width = 260, className
   )
 }
 
-/* ---------- SmallButton: 줄 안에 들어가는 작은 테두리 버튼 ---------- */
+/** 작은 버튼 속성(아이콘 · 색조). */
 type SmallButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: LucideIcon; tone?: 'default' | 'primary' | 'danger' }
+/** 줄 안에 들어가는 작은 테두리 버튼을 그린다. */
 export function SmallButton({ icon: Icon, tone = 'default', className, children, ...rest }: SmallButtonProps) {
   return (
     <button type="button" className={cx(s.small, tone !== 'default' && s[`small-${tone}`], className)} {...rest}>

@@ -1,5 +1,3 @@
-// 작업 만들기 · 작업 목록 API — 백엔드 TaskController (POST /tasks, GET /tasks, PATCH /tasks 일괄 변경, POST /tasks/{key}/checklist-items)
-// · MilestoneController (GET /projects/{key}/milestones) · ProjectLabelController (GET /projects/{key}/labels) 를 쓴다.
 import { useEffect } from 'react'
 import { api, serverRoot } from './client'
 import type { MemberRef } from './types'
@@ -14,15 +12,14 @@ import { mockTagsOf } from './memberTags'
 
 const MOCK_ME = '김민서'
 
-// ───────────────────────── 작업이 바뀌었다는 알림 (보드 · 목록 새로고침) ─────────────────────────
-
 const CHANGED = 'iturtle:tasks-changed'
 const OPEN_CREATE = 'iturtle:task-create'
 
-/** 작업을 만들거나 바꾼 뒤 부른다. 보드 · 작업 목록이 다시 불러온다 */
+// @jemin6372 @jbkim4040 @gaeul2854
+/** 작업을 만들거나 바꿨다는 신호를 보낸다. 보드 · 작업 목록이 다시 불러온다. */
 export const notifyTasksChanged = () => window.dispatchEvent(new Event(CHANGED))
 
-/** 작업이 바뀌면 reload 를 부른다 */
+/** 작업이 바뀌었다는 신호가 오면 reload 를 부르도록 구독한다. */
 export function useTasksChanged(reload: () => void) {
   useEffect(() => {
     window.addEventListener(CHANGED, reload)
@@ -30,11 +27,13 @@ export function useTasksChanged(reload: () => void) {
   }, [reload])
 }
 
+/** 작업 만들기 창을 열 때 넘기는 값(처음 상태). */
 export type TaskCreateOpen = { initialStatus?: 'TODO' | 'IN_PROGRESS' }
 
-/** 어느 화면에서든 작업 만들기 창을 연다 (ProjectLayout 이 창을 갖고 있다) */
+/** 어느 화면에서든 작업 만들기 창을 열라는 신호를 보낸다(창은 ProjectLayout 이 갖고 있다). */
 export const openTaskCreate = (detail: TaskCreateOpen = {}) => window.dispatchEvent(new CustomEvent<TaskCreateOpen>(OPEN_CREATE, { detail }))
 
+/** 작업 만들기 창 열기 신호가 오면 open 을 부르도록 구독한다. */
 export function useTaskCreateRequests(open: (d: TaskCreateOpen) => void) {
   useEffect(() => {
     const on = (e: Event) => open((e as CustomEvent<TaskCreateOpen>).detail ?? {})
@@ -43,18 +42,18 @@ export function useTaskCreateRequests(open: (d: TaskCreateOpen) => void) {
   }, [open])
 }
 
-// ───────────────────────── 작업 만들기 창에 쓰는 고를 거리 ─────────────────────────
-
+/** 고를 수 있는 항목(ID 와 이름). */
 export type Option = { id: number; name: string }
-/** 담당 후보: 맡은 일 태그로 찾을 수 있게 (ERP-14) */
-/** photoUrl: 프로필 사진 (없으면 이름 첫 글자 동그라미), role: 프로젝트 안 역할 */
-/** 서버가 준 '/api/v1/files/…' 주소를 API 서버 기준으로 (admin.ts 의 resolveUrl 과 같다) */
+/** 서버가 준 '/api/v1/files/…' 주소를 API 서버 기준 주소로 바꾼다. */
 const fileUrl = (u: string | null | undefined) => (u ? (u.startsWith('/') ? serverRoot() + u : u) : null)
 
+/** 담당 후보. 맡은 일 태그로 찾을 수 있고 프로필 사진 · 프로젝트 안 역할을 담는다(ERP-14). */
 export type MemberOption = Option & { tags: string[]; photoUrl?: string | null; role?: 'MANAGER' | 'MEMBER' }
+/** 라벨 후보(색 포함). */
 export type LabelOption = Option & { color: string }
-/** 공통코드 TASK_TYPE (GET /codes/TASK_TYPE) */
+/** 작업 종류 후보(공통코드 TASK_TYPE). */
 export type TypeOption = { code: string; name: string; icon: string | null }
+/** 작업 만들기 · 고치기 화면의 선택지(담당 · 라벨 · 마일스톤 · 종류 · 권한). */
 export type TaskFormOptions = {
   projectKey: string
   projectName: string
@@ -67,8 +66,10 @@ export type TaskFormOptions = {
   isManager: boolean
 }
 
+/** 마일스톤 목록 응답 중 쓰는 칸. */
 type MilestoneListDto = { milestones: { milestoneId: number; name: string; status: 'OPEN' | 'CLOSED' }[] }
 
+/** 작업 만들기 · 고치기 화면의 선택지를 불러온다(enabled 일 때만). */
 export function useTaskFormOptions(key: string | undefined, enabled = true) {
   return useResource<TaskFormOptions | null>(
     ['task-form', key, enabled],
@@ -112,8 +113,7 @@ export function useTaskFormOptions(key: string | undefined, enabled = true) {
   )
 }
 
-// ───────────────────────── 작업 만들기 ─────────────────────────
-
+/** 작업 만들기 창 입력값. */
 export type TaskDraft = {
   projectKey: string
   title: string
@@ -129,7 +129,7 @@ export type TaskDraft = {
   initialStatus: 'TODO' | 'IN_PROGRESS'
 }
 
-/** POST /tasks — 처음 상태 · 체크리스트 · 시작일까지 한 번에 만든다 (P103 담당자 없음 · P105 권한 · P121 체크리스트 50개 · P128 기간) */
+/** 작업을 처음 상태 · 체크리스트 · 시작일까지 한 번에 만든다(POST /tasks). */
 export async function createTask(draft: TaskDraft): Promise<{ taskKey: string }> {
   if (getDataMode() !== 'live') {
     const no = Math.max(...mockTasks.map((t) => Number(t.taskKey.split('-')[1]) || 0)) + 1
@@ -155,9 +155,9 @@ export async function createTask(draft: TaskDraft): Promise<{ taskKey: string }>
   return { taskKey: created.taskKey }
 }
 
-// ───────────────────────── 작업 목록 ─────────────────────────
-
+/** 작업 목록 정렬 기준. */
 export type TaskSort = 'dueOn' | 'priority' | 'updatedAt,desc' | 'taskNo,desc'
+/** 작업 목록 거르기 값. */
 export type TaskListFilter = {
   statuses: TaskStatus[]
   assigneeId: number | null
@@ -168,17 +168,17 @@ export type TaskListFilter = {
   keyword: string
   sort: TaskSort
   showDone: boolean
-  /** 목업에서 거를 때 쓰는 이름 (목업 작업에는 id 가 없다) */
   names?: { assignee?: string; label?: string; milestone?: string }
 }
 
+/** 작업 목록 한 줄. */
 export type TaskRow = BoardTask
+/** 작업 목록 화면 데이터(숨긴 완료 수 · 전체 수 · 페이지 상태). */
 export type TaskListData = { rows: TaskRow[]; doneHidden: number; total: number } & Paged
 
-/** 작업 목록 한 페이지 크기 (정책 ERP-P32 의 기본값) */
 const TASK_PAGE_SIZE = 20
 
-/** 작업 목록 조건 → GET /tasks 쿼리 (첫 페이지와 다음 페이지가 같은 조건을 쓴다) */
+/** 거르기 값과 페이지로 GET /tasks 쿼리를 만든다(첫 페이지와 다음 페이지가 같은 조건을 쓴다). */
 const taskListQuery = (key: string | undefined, f: TaskListFilter, page: number) => {
   const statuses = f.statuses.length ? f.statuses : OPEN_STATUSES
   return {
@@ -189,7 +189,6 @@ const taskListQuery = (key: string | undefined, f: TaskListFilter, page: number)
     milestoneId: f.milestoneId ?? undefined,
     priorities: f.priorities.length ? f.priorities.join(',') : undefined,
     typeCodes: f.typeCodes.length ? f.typeCodes.join(',') : undefined,
-    // 서버는 검색어 2자 이상만 받는다
     keyword: f.keyword.trim().length >= 2 ? f.keyword.trim() : undefined,
     doneWithinDays: f.showDone ? 365 : undefined,
     sort: f.sort === 'dueOn' ? undefined : f.sort,
@@ -198,7 +197,7 @@ const taskListQuery = (key: string | undefined, f: TaskListFilter, page: number)
   }
 }
 
-/** 작업 목록의 다음 페이지 (useLoadMore 에 넘긴다) */
+/** 작업 목록 다음 페이지를 받아 붙이는 갱신 함수를 돌려준다(useLoadMore 용). */
 export const fetchMoreTasks = (key: string | undefined, f: TaskListFilter, d: TaskListData) =>
   api<TaskListResponse>('/tasks', { query: taskListQuery(key, f, d.page + 1) }).then((list) =>
     mergeNext(d, (cur) => ({
@@ -211,7 +210,7 @@ export const fetchMoreTasks = (key: string | undefined, f: TaskListFilter, d: Ta
 
 const OPEN_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'REVIEW']
 
-/** 'M/D' 기한(목업) 정렬용 */
+/** 목업의 'M/D' 기한을 정렬용 숫자로 바꾼다. */
 const mockDueKey = (d: string | null) => {
   if (!d || !/^\d+\/\d+$/.test(d)) return d ? -1 : Number.MAX_SAFE_INTEGER
   const [m, day] = d.split('/').map(Number)
@@ -219,6 +218,7 @@ const mockDueKey = (d: string | null) => {
 }
 const PRIORITY_ORDER: TaskPriority[] = ['URGENT', 'HIGH', 'NORMAL', 'LOW']
 
+/** 작업 목록 첫 페이지를 거르기 값대로 불러온다. */
 export function useTaskList(key: string | undefined, f: TaskListFilter) {
   return useResource<TaskListData>(
     ['tasks', key, { ...f, names: undefined }, f.names],
@@ -242,7 +242,6 @@ export function useTaskList(key: string | undefined, f: TaskListFilter) {
       return { rows, doneHidden, total: rows.length, ...NOT_PAGED }
     },
     async () => {
-      // 첫 페이지만. 다음 페이지는 fetchMoreTasks 가 이어 붙인다
       const [list, done] = await Promise.all([
         api<TaskListResponse>('/tasks', { query: taskListQuery(key, f, 0) }),
         f.showDone
@@ -259,6 +258,7 @@ export function useTaskList(key: string | undefined, f: TaskListFilter) {
   )
 }
 
+/** 작업 여러 개에 한 번에 줄 변경(담당 · 상태 · 마일스톤 등). */
 export type BulkChange = {
   assigneeMemberId?: number | null
   milestoneId?: number | null
@@ -268,26 +268,22 @@ export type BulkChange = {
   labelIdsToAdd?: number[]
   labelIdsToRemove?: number[]
 }
+/** 한 번에 바꾸기에서 못 바꾼 작업과 까닭. */
 export type BulkFailure = { taskKey: string; code: string; message: string }
 
-/**
- * PATCH /tasks — 고른 작업을 한 번에 바꾼다. 상태는 작업마다 이동 규칙을 따져서 못 옮긴 작업은 failures 로 온다 (나머지는 반영).
- */
+/** 고른 작업을 한 번에 바꾸고(PATCH /tasks) 못 바꾼 작업 목록을 돌려준다. 나머지는 반영된다. */
 export async function bulkUpdateTasks(taskKeys: string[], change: BulkChange): Promise<BulkFailure[]> {
   if (getDataMode() !== 'live') return []
   const r = await api<{ tasks: TaskCardDto[]; failures: BulkFailure[] | null }>('/tasks', { method: 'PATCH', body: { taskKeys, ...change } })
   return r.failures ?? []
 }
 
-// ───────────────────────── 작업 번호 찾기 (T-13) ─────────────────────────
-
-/** TaskLookupItemResponse — 볼 수 있는 작업만 온다 */
+/** 작업 번호 찾기 응답 한 건(볼 수 있는 작업만 온다). */
 export type TaskLookupItem = { taskId: number; taskKey: string; title: string; status: TaskStatus | 'CANCELLED'; projectKey: string }
 
-/** 작업 번호 모양 (DEFME-12). 프로젝트 키 규칙은 projectSettings KEY_PATTERN 과 같다 */
 export const TASK_KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}-\d+$/
 
-/** 작업 번호 여러 개를 찾는다 (GET /tasks/lookup). 없거나 볼 수 없는 번호는 빠진다. 목업이면 목업 작업에서 */
+/** 작업 번호 여러 개를 찾는다(GET /tasks/lookup). 없거나 볼 수 없는 번호는 빠지고, 목업이면 목업 작업에서 찾는다. */
 export async function lookupTasks(keys: string[]): Promise<TaskLookupItem[]> {
   if (getDataMode() !== 'live') {
     return mockTasks

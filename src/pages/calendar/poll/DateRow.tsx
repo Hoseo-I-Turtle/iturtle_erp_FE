@@ -1,7 +1,11 @@
 import type { PollView } from '../../../api/communication'
 import s from '../SchedulePollPage.module.css'
 
-/** 표 맨 위 날짜 줄 */
+// @jemin6372
+/**
+ * 가능 시간 표 맨 위의 날짜 줄을 그린다.
+ * 내 응답 표와 전체 결과 표가 쓴다.
+ */
 export function DateRow({ days }: { days: PollView['days'] }) {
   return (
     <div className={s.row}>

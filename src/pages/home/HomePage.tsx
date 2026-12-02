@@ -17,7 +17,11 @@ import { TaskList } from './sections/TaskList'
 import { ThemeObjects } from '../../components/theme/ThemeObjects'
 import s from './HomePage.module.css'
 
-// 홈 API 는 따로 없다. 칸마다 따로 불러, 한 칸이 실패해도 나머지는 보인다 (docs/api/60-common.md 1장)
+// @jemin6372 @jbkim4040 @gaeul2854
+/**
+ * 홈 화면을 그린다. 꼭 확인할 것 · 내 작업 · 검토 대기 작업 · 내 프로젝트 · 이번 주 일정 · 최근 공지 · 서비스 바로 가기를 칸마다 따로 불러, 한 칸이 실패해도 나머지는 보인다.
+ * 라우터(App)가 첫 화면으로 둔다.
+ */
 export function HomePage() {
   const mustCheck = useHomeMustCheck()
   const myTasks = useHomeMyTasks()
@@ -27,7 +31,6 @@ export function HomePage() {
   const recentNotices = useHomeRecentNotices()
   const services = useHomeServices()
 
-  // 꼭 확인할 것은 비어도 늘 맨 위에 둔다. 검토 대기는 비면 칸을 숨긴다
   const showReview = !!reviewTasks.data?.length || !!reviewTasks.error
 
   return (
@@ -36,10 +39,8 @@ export function HomePage() {
 
       <div className={s.body}>
         <div className={s.left}>
-          {/* 꼭 확인할 것 (비어도 늘 맨 위) */}
           <MustCheckSection mustCheck={mustCheck} />
 
-          {/* 내 작업 */}
           <Card className={s.tasksCard}>
             <ThemeObjects slot="tasks" />
             <SectionHead icon={ListChecks} title="내 작업" link={{ to: '/projects', label: '모두 보기' }} />
@@ -48,7 +49,6 @@ export function HomePage() {
             </Loadable>
           </Card>
 
-          {/* 검토를 기다리는 작업 (비면 숨김) */}
           {showReview && (
             <Card className={s.tasksCard}>
               <SectionHead icon={SquareCheck} title="검토를 기다리는 작업" />
@@ -58,19 +58,15 @@ export function HomePage() {
             </Card>
           )}
 
-          {/* 내 프로젝트 */}
           <SectionHead icon={Kanban} title="내 프로젝트" link={{ to: '/projects', label: '프로젝트 목록' }} onPage />
           <MyProjectsGrid myProjects={myProjects} />
         </div>
 
         <div className={s.right}>
-          {/* 이번 주 일정 */}
           <WeekEventsCard weekEvents={weekEvents} />
 
-          {/* 최근 공지 */}
           <RecentNoticesCard recentNotices={recentNotices} />
 
-          {/* 서비스 바로 가기 */}
           <ServiceLinksCard services={services} />
         </div>
       </div>

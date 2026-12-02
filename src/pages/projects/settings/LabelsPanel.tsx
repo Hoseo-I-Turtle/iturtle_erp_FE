@@ -13,13 +13,17 @@ import {
 } from '../../../api/projectSettings'
 import s from './panels.module.css'
 
+// @jemin6372
+/** 라벨 패널이 받는 프로젝트 설정과 설정 바꾸기 동작이다. */
 type Props = { settings: ProjectSettings; onChange: (p: Partial<ProjectSettings>) => void }
 
-/** 고를 수 있는 색 (디자인 토큰에 맞춘 8가지) */
 const COLORS = ['#E5484D', '#F5A524', '#34C27A', '#3F6593', '#1B3554', '#80AAD3', '#8E4EC6', '#5B86B6']
 const EMPTY: LabelInput = { name: '', color: COLORS[3], description: '' }
 
-/** 설정 › 라벨 (P-24 ~ P-27). 라벨을 지우면 붙어 있던 작업에서도 빠진다 */
+/**
+ * 프로젝트 라벨을 더하고 고치고 지운다. 지운 라벨은 붙어 있던 작업에서도 빠진다.
+ * 프로젝트 설정 화면이 쓴다.
+ */
 export function LabelsPanel({ settings, onChange }: Props) {
   const [draft, setDraft] = useState<LabelInput>(EMPTY)
   const [editing, setEditing] = useState<number | null>(null)
@@ -144,6 +148,7 @@ export function LabelsPanel({ settings, onChange }: Props) {
   )
 }
 
+/** 라벨 색 고르기와 이름 입력 칸을 그려 라벨 입력값을 고친다. */
 function LabelForm({ value, onChange }: { value: LabelInput; onChange: (v: LabelInput) => void }) {
   return (
     <>

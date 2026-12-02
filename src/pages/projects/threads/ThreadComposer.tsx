@@ -8,27 +8,29 @@ import { MentionPicker } from './MentionPicker'
 import c from './cards.module.css'
 import s from '../ThreadPage.module.css'
 
+// @jemin6372
+/** 글쓰기 창이 받는 프로젝트 이름 · 키 · 닫기/저장 동작과, 고칠 때의 처음 값이다. */
 type ComposerProps = {
   projectName: string
   projectKey: string
   onClose: () => void
   onSubmit: (title: string, body: string, documentIds: number[]) => Promise<void>
-  /** 고치기 (ERP-33): 처음 값. 있으면 "글 고치기" 창이 되고 자료 연결은 글 화면에서 따로 한다 */
   initial?: { title: string | null; body: string }
 }
-/** 새 글 쓰기 · 고치기 모달 */
+/**
+ * 새 글을 쓰거나 기존 글의 제목 · 본문을 고치는 모달을 띄운다. 새 글은 자료를 걸 수 있다.
+ * 스레드 화면이 연다.
+ */
 export function ThreadComposer({ projectName, projectKey, onClose, onSubmit, initial }: ComposerProps) {
   const editing = initial !== undefined
   const [title, setTitle] = useState(initial?.title ?? '')
   const [body, setBody] = useState(initial?.body ?? '')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // 자료 연결 (ERP-23) · 다른 스레드 언급 (ERP-21)
   const [documents, setDocuments] = useState<{ documentId: number; title: string }[]>([])
   const [pickingDocs, setPickingDocs] = useState(false)
   const [mentioning, setMentioning] = useState(false)
 
-  // TODO: 첨부 파일 고르는 칸 (api/content.ts 의 uploadFile → attachmentFileIds). 지금은 첨부 없이 올린다
   const submit = async () => {
     if (!body.trim() || sending) return
     setSending(true)

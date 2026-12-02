@@ -5,6 +5,8 @@ import type { SyncService } from './levels'
 import { SyncChip, SyncFail, type SyncState } from './SyncStatus'
 import s from '../ProjectSettingsPage.module.css'
 
+// @jemin6372
+/** 서비스 권한 카드가 받는 Vault · Jenkins 켜짐 상태 · 프로비저닝 상태 · 추가 Vault 경로 신청 값과 동작이다. */
 type Props = {
   projectKey: string
   view: ServiceAccessView
@@ -14,7 +16,6 @@ type Props = {
   onJenkinsOn: (v: boolean) => void
   sync: Record<SyncService, SyncState>
   onRetry: (svc: SyncService) => void
-  /** 승인 기다리는 추가 Vault 경로 */
   pending: string[]
   pathDraft: string
   onPathDraft: (v: string) => void
@@ -22,7 +23,10 @@ type Props = {
   pathMsg: string | null
 }
 
-/** 프로젝트 서비스 권한: Vault · Jenkins 켜기, 프로비저닝 상태, 기존 Vault 경로 묶기 신청 */
+/**
+ * Vault · Jenkins 를 켜고 끄며 프로비저닝 상태를 보여 주고, 기존 Vault 경로를 프로젝트에 묶어 달라고 신청한다.
+ * 프로젝트 설정 화면의 서비스 권한 구역이 쓴다.
+ */
 export function ServiceToggleCard({
   projectKey,
   view,

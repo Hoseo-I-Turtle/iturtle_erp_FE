@@ -5,7 +5,11 @@ import { BrandLogo, Button } from '../../components/ui'
 import { getApiBase, getLastDataMode, pingServer, setDataMode, type DataMode } from '../../lib/dataMode'
 import s from './StartPage.module.css'
 
-/** 앱에 들어가기 전에 목업 / 실서버를 고르는 화면 */
+// @gaeul2854
+/**
+ * 앱에 들어가기 전에 목업과 실서버 중 무엇으로 쓸지 고르게 한다.
+ * 개발 중에만 라우터가 /start 로 연다 (운영 빌드는 막는다).
+ */
 export function StartPage() {
   const navigate = useNavigate()
   const [mode, setMode] = useState<DataMode>(getLastDataMode)

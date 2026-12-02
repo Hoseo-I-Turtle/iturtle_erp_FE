@@ -6,9 +6,14 @@ import { whenLive } from '../../../api/useResource'
 import { deleteProject, errText, updateProject, type ProjectSettings, type ServiceResources } from '../../../api/projectSettings'
 import s from './panels.module.css'
 
+// @jemin6372
+/** 보관 · 삭제 패널이 받는 프로젝트 설정과 설정 바꾸기 동작이다. */
 type Props = { settings: ProjectSettings; onChange: (p: Partial<ProjectSettings>) => void }
 
-/** 설정 › 보관 · 삭제 (P-4 status · P-5). 보관은 읽기 전용 + 언제든 풀기, 삭제는 30일 안 관리자가 되돌릴 수 있음 */
+/**
+ * 프로젝트를 보관(읽기 전용, 언제든 풀기)하거나 삭제(30일 안 되돌리기)하는 설정 패널을 그린다.
+ * 프로젝트 설정 화면이 쓴다.
+ */
 export function ArchiveDeletePanel({ settings, onChange }: Props) {
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -70,6 +75,7 @@ export function ArchiveDeletePanel({ settings, onChange }: Props) {
   )
 }
 
+/** 프로젝트 키를 그대로 입력해야 삭제를 허락하고, 연동 자원 처리 방식을 골라 지운 뒤 프로젝트 목록으로 옮긴다. */
 function DeleteConfirm({ settings, onClose }: { settings: ProjectSettings; onClose: () => void }) {
   const navigate = useNavigate()
   const [typed, setTyped] = useState('')

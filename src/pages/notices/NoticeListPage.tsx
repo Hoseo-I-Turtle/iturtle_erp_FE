@@ -21,6 +21,11 @@ import { useNoticeList, type NoticeListView, type NoticeRow, type NoticeSort, ty
 import { NoticeWriteButton } from './NoticeWriteModal'
 import s from './NoticeListPage.module.css'
 
+// @jemin6372 @gaeul2854
+/**
+ * 공지 목록 화면을 그린다. 탭 · 검색 · 정렬 · 페이지를 바꾸면 그 조건으로 다시 불러오고, 새 공지를 쓰면 목록을 다시 부른다.
+ * App 라우터가 쓴다.
+ */
 export function NoticeListPage() {
   const [tab, setTab] = useState<NoticeTab>('all')
   const [keyword, setKeyword] = useState('')
@@ -86,6 +91,7 @@ export function NoticeListPage() {
   )
 }
 
+/** 상단 고정 공지와 전체 공지 묶음, 페이지 넘기기를 그리고 없으면 빈 안내를 보여 준다. */
 function NoticeLists({ data, page, onPage, filtered }: { data: NoticeListView; page: number; onPage: (p: number) => void; filtered: boolean }) {
   if (!data.pinned.length && !data.rows.length) return <Empty>{filtered ? '조건에 맞는 공지가 없어요.' : '아직 공지가 없어요.'}</Empty>
   return (
@@ -113,6 +119,7 @@ function NoticeLists({ data, page, onPage, filtered }: { data: NoticeListView; p
   )
 }
 
+/** 공지 한 줄(필독 · 제목 · 작성자 · 날짜 · 대상 · 첨부 · 투표 현황)을 상세로 가는 링크로 그린다. */
 function Row({ n, pinned }: { n: NoticeRow; pinned?: boolean }) {
   const meta = [
     n.author,
@@ -156,6 +163,7 @@ function Row({ n, pinned }: { n: NoticeRow; pinned?: boolean }) {
   )
 }
 
+/** 공지 줄 끝에 안 읽음 · 투표 전 · 투표 함 · 읽음 중 하나를 보여 준다. */
 function ReadChip({ n }: { n: NoticeRow }) {
   if (!n.read) return <Chip tone="warning">안 읽음</Chip>
   if (n.poll && !n.poll.closed && n.poll.audience)
@@ -173,8 +181,8 @@ function ReadChip({ n }: { n: NoticeRow }) {
   )
 }
 
+/** 지금 페이지 앞뒤로 최대 5쪽 번호와 이전 · 다음 버튼을 그린다. */
 function Pager({ page, total, onPage }: { page: number; total: number; onPage: (p: number) => void }) {
-  // 지금 페이지 앞뒤로 2쪽씩
   const from = Math.max(0, Math.min(page - 2, total - 5))
   const pages = Array.from({ length: Math.min(5, total) }, (_, i) => from + i)
   return (
@@ -194,6 +202,7 @@ function Pager({ page, total, onPage }: { page: number; total: number; onPage: (
   )
 }
 
+/** 나에게 남은 것(안 읽은 필독 · 응답 안 한 투표)과 진행 중인 투표 카드를 곁 칸에 그린다. */
 function SidePanel({ data }: { data: NoticeListView }) {
   const navigate = useNavigate()
   const { left } = data

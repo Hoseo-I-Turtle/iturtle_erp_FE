@@ -12,20 +12,20 @@ import type { Resource } from '../../api/useResource'
 import { NotificationIcon } from './NotificationIcon'
 import s from './NotificationsPage.module.css'
 
-/** 거르기: 목업 묶음 그대로. 실서버는 명세(NT-1 필터 표)처럼 주간 보고 알림도 "공지 · 일정"에 넣는다 */
+// @gaeul2854
+/** 알림이 거르기 탭에 드는지 본다. 실서버는 주간 보고 알림도 "공지 · 일정" 에 넣는다. */
 function matches(filter: NotiFilter, n: NotiItem) {
-  // FILTER_MATCH 는 type · read 만 보므로 day 모양이 달라도 그대로 쓸 수 있다
   if ((FILTER_MATCH[filter] as (x: Pick<Notification, 'type' | 'read'>) => boolean)(n)) return true
   return filter === 'NOTICE_CAL' && n.type === 'REPORT' && getDataMode() === 'live'
 }
 
+/** 알림 화면. 탭으로 거르고, 누르면 읽음 처리하고 그 화면으로 가며, 목록 끝에서 다음 페이지를 받는다. */
 export function NotificationsPage() {
   const navigate = useNavigate()
   const store = useNotifications()
   const all = store.items
   const [filter, setFilter] = useState<NotiFilter>('UNREAD')
   const list = all.filter((n) => matches(filter, n))
-  // 공용 저장소를 Loadable 이 읽는 모양으로
   const resource: Resource<NotiItem[]> = {
     data: store.loading ? undefined : all,
     loading: store.loading,
@@ -71,7 +71,6 @@ export function NotificationsPage() {
               {() => (
                 <>
                   <NotiList list={list} onOpen={open} more={store.hasNext} />
-                  {/* 거르기는 받은 것 안에서 하므로, 끝에 닿으면 다음 페이지를 이어 받는다 */}
                   <LoadMore more={{ hasNext: store.hasNext, loadingMore: store.loadingMore, error: store.moreError, loadMore: notificationStore.loadMore }} />
                 </>
               )}
@@ -94,9 +93,8 @@ export function NotificationsPage() {
   )
 }
 
-/** more: 아직 안 받은 알림이 더 있는지 (있으면 "없어요" 라고 하지 않는다) */
+/** 알림 목록을 그린다. more 면 아직 안 받은 알림이 있어 "없어요" 를 보이지 않는다. */
 function NotiList({ list, onOpen, more }: { list: NotiItem[]; onOpen: (id: number, to: string) => void; more: boolean }) {
-  // 같은 날 묶음 순서 (오늘 · 어제 · 그 전 날짜)
   const days = [...new Set(list.map((n) => n.day))]
   return (
     <>

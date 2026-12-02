@@ -1,4 +1,5 @@
-// 회의록 목업 — docs/api/32-minute-report.md
+// @gaeul2854
+/** 회의록 할 일 한 줄(담당 · 기한 · 바뀐 작업). */
 export type MinuteTodo = {
   id: number
   text: string
@@ -7,6 +8,7 @@ export type MinuteTodo = {
   task?: { taskKey: string; status: string }
 }
 
+/** 회의록 화면에 보일 회의록 한 건. */
 export type Minute = {
   minuteId: number
   title: string

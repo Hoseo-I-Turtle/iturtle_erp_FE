@@ -1,18 +1,19 @@
-// 캘린더 목업 데이터
+// @jemin6372 @gaeul2854
+/** 캘린더 일정 종류. */
 export type EventKind = 'meeting' | 'seminar' | 'deadline' | 'event' | 'conference' | 'off' | 'birthday'
-/** 어떤 "보기" 레이어에 속하는지 */
+/** 일정이 속한 보기 레이어: 공용 · 개인 · 구성원 · 작업. */
 export type EventLayer = 'public' | 'personal' | 'member' | 'task'
 
+/** 캘린더 화면 목업 일정 한 건. */
 export type CalEvent = {
   id: string
-  date: string // YYYY-MM-DD
+  date: string
   title: string
-  time?: string // 없으면 하루 종일
+  time?: string
   kind: EventKind
   layer: EventLayer
   place?: string
   attendees?: number
-  /** 내가 참석자인 공용 일정 */
   mine?: boolean
   note?: string
 }

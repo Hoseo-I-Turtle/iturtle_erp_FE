@@ -4,9 +4,10 @@ import { Chip } from '../../../components/ui'
 import type { MyWeekReport } from '../../../api/content'
 import s from '../WeeklyReportPage.module.css'
 
+// @jemin6372
 /**
- * 작업 연동: 그 주 내 작업 칩 · 빼기 · 뺀 작업 되돌리기.
- * readOnly(제출한 보고 · 지난 주 · 남의 보고, ERP-39)면 칩만 보여 주고 빼기 · 넣기는 없다.
+ * 보고에 걸린 그 주 내 작업 칩을 보여 주고 빼거나 뺀 작업을 되돌리게 한다.
+ * 읽기 전용(제출한 보고 · 지난 주 · 남의 보고)이면 칩만 보인다. 프로젝트 활동 구역이 쓴다.
  */
 export function TaskBox({
   tasks,
@@ -69,7 +70,6 @@ export function TaskBox({
             </button>
           </span>
         ))}
-        {/* 백엔드는 자동 채우기 대상이 아닌 작업을 받지 않는다 (WR-3 P238). 그래서 "작업 넣기"는 뺀 작업 되돌리기다 */}
         <button
           type="button"
           className={s.addTask}

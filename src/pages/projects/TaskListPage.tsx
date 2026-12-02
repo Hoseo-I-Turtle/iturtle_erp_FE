@@ -36,7 +36,6 @@ const SORTS: { value: TaskSort; label: string }[] = [
   { value: 'taskNo,desc', label: '최근 만든 순' },
 ]
 const PRIORITIES: TaskPriority[] = ['URGENT', 'HIGH', 'NORMAL', 'LOW']
-/** 일괄 상태 변경 (작업마다 이동 규칙을 따진다. 취소 · 반려 · 다시 열기는 사유가 필요) */
 const BULK_STATUSES: { value: TaskStatus | 'CANCELLED'; label: string }[] = [
   { value: 'TODO', label: '할 일' },
   { value: 'IN_PROGRESS', label: '진행 중' },
@@ -47,7 +46,8 @@ const BULK_STATUSES: { value: TaskStatus | 'CANCELLED'; label: string }[] = [
 const STATUS_TONE: Record<TaskStatus, string> = { TODO: s.sTODO, IN_PROGRESS: s.sIN_PROGRESS, REVIEW: s.sREVIEW, DONE: s.sDONE }
 const PRIORITY_TONE: Record<TaskPriority, string> = { URGENT: s.pURGENT, HIGH: s.pHIGH, NORMAL: s.pNORMAL, LOW: s.pLOW }
 
-/** 프로젝트 작업 목록 (디자인: 06 Screens · 추가 › Screen · 작업 목록) */
+// @jemin6372 @gaeul2854
+/** 프로젝트 작업 목록 화면을 연다. 작업 폼 선택지를 불러와 표를 그린다. */
 export function TaskListPage() {
   const { key } = useParams()
   const options = useTaskFormOptions(key)
@@ -60,6 +60,10 @@ export function TaskListPage() {
   )
 }
 
+/**
+ * 상태 · 담당자 · 라벨 · 마일스톤 · 우선순위 · 유형 · 검색어 · 정렬로 작업 목록을 거른다.
+ * 작업이 바뀌면 다시 불러오고, 끝에 닿으면 다음 페이지를 이어 붙인다.
+ */
 function TaskTable({ projectKey, o }: { projectKey: string; o: TaskFormOptions }) {
   const [statusSet, setStatusSet] = useState('open')
   const [assigneeId, setAssigneeId] = useState<number | null>(null)
@@ -92,7 +96,6 @@ function TaskTable({ projectKey, o }: { projectKey: string; o: TaskFormOptions }
   )
   const list = useTaskList(projectKey, filter)
   useTasksChanged(list.reload)
-  // 목록 끝에 닿으면 같은 조건의 다음 페이지를 이어 붙인다
   const more = useLoadMore(list, list.data?.hasNext, (d) => fetchMoreTasks(projectKey, filter, d))
 
   return (
@@ -125,6 +128,7 @@ function TaskTable({ projectKey, o }: { projectKey: string; o: TaskFormOptions }
   )
 }
 
+/** 작업 행들을 그린다. 고른 작업들의 상태 · 담당자 등을 한꺼번에 바꾸고 실패한 작업을 알려 준다. */
 function Rows({
   d,
   o,
@@ -140,7 +144,6 @@ function Rows({
   showDone: boolean
   setShowDone: (v: boolean) => void
   reload: () => void
-  /** 무한 스크롤: 목록 끝의 다음 페이지 */
   more: LoadMoreState
 }) {
   const [picked, setPicked] = useState<string[]>([])
@@ -148,7 +151,6 @@ function Rows({
   const [error, setError] = useState<string | null>(null)
   const [failures, setFailures] = useState<BulkFailure[]>([])
   const [done, setDone] = useState<string | null>(null)
-  // 상태 일괄 변경은 사유 칸을 한 번 보여 주고 적용한다
   const [pendingStatus, setPendingStatus] = useState<BulkChange['status'] | null>(null)
   const [reason, setReason] = useState('')
   const keys = d.rows.map((r) => r.taskKey)
@@ -166,7 +168,6 @@ function Rows({
       const failed = await bulkUpdateTasks(sel, change)
       setFailures(failed)
       setDone(`${sel.length - failed.length}개를 바꿨어요.`)
-      // 못 바꾼 작업은 고른 채로 남겨 다시 해 볼 수 있게 한다
       setPicked(failed.map((f) => f.taskKey))
       setPendingStatus(null)
       setReason('')
@@ -346,7 +347,7 @@ function Rows({
   )
 }
 
-/** 알약 모양 고르기 (값이 있으면 진하게) */
+/** 알약 모양 필터 드롭다운을 그린다. 값이 있으면 진하게 보이고 '전체' 선택지를 앞에 붙일 수 있다. */
 function Pick({
   label,
   value,
@@ -383,6 +384,7 @@ function Pick({
   )
 }
 
+/** 고른 작업들의 한 속성을 한꺼번에 바꿀 값을 고르는 드롭다운을 그린다. */
 function BulkPick({ label, options, onPick, disabled }: { label: string; options: { value: string; label: string }[]; onPick: (v: string) => void; disabled?: boolean }) {
   return (
     <Dropdown

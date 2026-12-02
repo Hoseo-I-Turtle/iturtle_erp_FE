@@ -7,10 +7,14 @@ import type { SelectedMember } from './types'
 import a from '../admin.module.css'
 import s from './GraduateModal.module.css'
 
+// @jemin6372
+/** 졸업 · 퇴실 모달이 받는 값이다. 대상 구성원 · 넘겨받을 사람 후보 · 닫기와 완료 콜백을 담는다. */
 type GraduateProps = { member: SelectedMember; others: string[]; onClose: () => void; onDone: (revoked?: string[]) => void }
-/** 졸업 · 퇴실 처리: 회수할 역할 · 참여 프로젝트 관리자 넘기기 · 담당 작업 넘기기 */
+/**
+ * 졸업 · 퇴실 처리 모달이다. 회수할 역할을 고르고 참여 프로젝트 관리자와 담당 작업을 다른 사람에게 넘긴다.
+ * 관리 › 구성원 화면(AdminMembersPage)이 연다.
+ */
 export function GraduateModal({ member, others, onClose, onDone }: GraduateProps) {
-  // 회수할 역할 · 참여 프로젝트 · 담당 작업은 P-9a 인수인계 확인으로 불러온다
   const handover = useHandover(member, others)
   const [kind, setKind] = useState<'GRADUATE' | 'LEAVE'>('GRADUATE')
   const [date, setDate] = useState(() => (isLive() ? todayKst() : '2027-02-20'))

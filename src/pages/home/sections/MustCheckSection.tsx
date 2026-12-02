@@ -13,7 +13,11 @@ const KIND_ICON: Record<MustCheckKind, LucideIcon> = {
   report: ClipboardList,
 }
 
-/** 꼭 확인할 것 (필독 공지 · 투표 · 모임 날짜 · 보고) */
+// @jemin6372 @gaeul2854
+/**
+ * 꼭 확인할 것(필독 공지 · 투표 · 모임 날짜 · 보고)을 모아 보여 준다.
+ * 홈 화면(HomePage)이 맨 위에 둔다.
+ */
 export function MustCheckSection({ mustCheck }: { mustCheck: Resource<MustCheck[]> }) {
   return (
     <section className={s.mustCheck}>

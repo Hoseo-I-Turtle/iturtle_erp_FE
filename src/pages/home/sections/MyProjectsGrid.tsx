@@ -4,7 +4,11 @@ import type { Resource } from '../../../api/useResource'
 import type { ProjectSummary } from '../../../mocks/home'
 import s from '../HomePage.module.css'
 
-/** 내 프로젝트 카드 격자 */
+// @jemin6372
+/**
+ * 내 프로젝트를 카드 격자로 그린다.
+ * 홈 화면(HomePage)이 쓴다.
+ */
 export function MyProjectsGrid({ myProjects }: { myProjects: Resource<ProjectSummary[]> }) {
   return (
     <Loadable resource={myProjects} label="내 프로젝트">

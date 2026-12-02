@@ -7,7 +7,10 @@ import { MEMBER_TYPE_NAME, type Member, type MemberType } from '../../mocks/memb
 import { useMemberDirectory, useMemberExtras, type MemberDirectory } from '../../api/members'
 import s from './MembersPage.module.css'
 
+// @jemin6372 @jbkim4040 @gaeul2854
+/** 구성원 화면에서 재실 · 졸업생 중 어느 쪽을 보는지 나타낸다. */
 type Status = 'ACTIVE' | 'GRADUATED'
+/** 구성원 화면의 구분 거르기 값(전체 또는 교수 · 학생 · 인턴)을 나타낸다. */
 type TypeFilter = 'ALL' | MemberType
 const TYPE_ORDER: MemberType[] = ['PROFESSOR', 'STUDENT', 'INTERN']
 const TYPE_FILTERS: { value: TypeFilter; label: string }[] = [
@@ -15,9 +18,12 @@ const TYPE_FILTERS: { value: TypeFilter; label: string }[] = [
   ...TYPE_ORDER.map((t) => ({ value: t as TypeFilter, label: MEMBER_TYPE_NAME[t] })),
 ]
 
+/**
+ * 구성원 디렉터리 화면을 그린다. 통합 검색에서 /members?member=3 으로 오면 그 사람을 골라 둔다.
+ * App 라우터가 쓴다.
+ */
 export function MembersPage() {
   const dir = useMemberDirectory()
-  // 통합 검색 결과에서 오면 /members?member=3 — 그 사람을 골라 둔다
   const [params] = useSearchParams()
   const linked = Number(params.get('member')) || null
   return (
@@ -30,6 +36,10 @@ export function MembersPage() {
   )
 }
 
+/**
+ * 재실 · 졸업생과 구분으로 거른 구성원 카드 목록과 고른 사람의 상세를 보여 준다.
+ * 참여 프로젝트 · GitHub 는 고른 사람마다 따로 불러와 합친다.
+ */
 function MembersView({ dir, linkedId }: { dir: MemberDirectory; linkedId: number | null }) {
   const { members } = dir
   const linked = members.find((m) => m.memberId === linkedId)
@@ -39,7 +49,6 @@ function MembersView({ dir, linkedId }: { dir: MemberDirectory; linkedId: number
 
   const shown = members.filter((m) => m.status === status && (type === 'ALL' || m.memberType === type))
   const base = members.find((m) => m.memberId === selectedId) ?? members[0]
-  // 참여 프로젝트 · GitHub 는 고른 사람마다 따로 불러온다
   const extras = useMemberExtras(base)
   const selected: Member = { ...base, ...(extras.data ?? {}) }
 
@@ -152,6 +161,7 @@ function MembersView({ dir, linkedId }: { dir: MemberDirectory; linkedId: number
   )
 }
 
+/** 구성원 카드 하나(사진 · 이름 · 구분 · 소개 · 입실 또는 졸업 달)를 고를 수 있는 버튼으로 그린다. */
 function MemberCard({ m, selected, onClick }: { m: Member; selected: boolean; onClick: () => void }) {
   return (
     <button type="button" className={selected ? `${s.card} ${s.cardOn}` : s.card} onClick={onClick}>
@@ -168,6 +178,7 @@ function MemberCard({ m, selected, onClick }: { m: Member; selected: boolean; on
   )
 }
 
+/** 상세 칸의 아이콘 · 항목 이름 · 값 한 줄을 그린다. */
 function Row({ icon: Icon, k, v }: { icon: typeof User; k: string; v: ReactNode }) {
   return (
     <div className={s.kvRow}>

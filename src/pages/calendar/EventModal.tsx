@@ -47,18 +47,25 @@ const SCOPES: { value: EditScope; label: string }[] = [
   { value: 'ALL', label: '전부' },
 ]
 
+// @jemin6372
+/** 한국 시간 기준 오늘 날짜를 YYYY-MM-DD 로 돌려준다. */
 const todayKst = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
+/** 날짜 문자열의 요일 글자를 돌려준다. */
 const weekdayOf = (date: string) => WEEKDAY[new Date(`${date}T12:00:00+09:00`).getUTCDay()]
+/** 날짜를 'YYYY.MM.DD (요일)' 꼴로 바꾼다. */
 const dotDate = (date: string) => `${date.replace(/-/g, '.')} (${weekdayOf(date)})`
 
-/** 캘린더 · 일정표 화면에 둔다: openEventEditor 로 열린다 */
+/**
+ * openEventEditor 요청을 받아 일정 추가 · 고치기 창을 띄운다.
+ * 캘린더 · 일정표 화면(CalendarPage · SchedulePage)이 둔다.
+ */
 export function EventEditorHost() {
   const [open, setOpen] = useState<EventEditorOpen | null>(null)
   useEventEditorRequests(useCallback((d: EventEditorOpen) => setOpen(d), []))
   return open ? <EventModal open={open} onClose={() => setOpen(null)} /> : null
 }
 
-/** 일정 추가 · 고치기 창 (디자인: 06 Screens · 추가 › Screen · 일정 추가) */
+/** 일정 추가 · 고치기 창이다. 고칠 때는 일정 상세를 불러온 뒤 폼을 그리고, 목업 모드에서는 고치기를 막는다. */
 export function EventModal({ open, onClose }: { open: EventEditorOpen; onClose: () => void }) {
   const options = useEventFormOptions()
   const [detail, setDetail] = useState<EventDetail | null>(null)
@@ -97,6 +104,7 @@ export function EventModal({ open, onClose }: { open: EventEditorOpen; onClose: 
   )
 }
 
+/** 일정 입력 폼을 그린다. 시간 · 참석자가 바뀌면 400ms 뒤 겹치는 일정을 확인하고, 저장 · 지우기(반복이면 고른 범위)를 처리한다. */
 function EventFormView({ o, initial, detail, onClose }: { o: EventFormOptions; initial: EventForm; detail: EventDetail | null; onClose: () => void }) {
   const [f, setF] = useState<EventForm>(() => (initial.eventTypeCode || initial.calendarType === 'PERSONAL' ? initial : { ...initial, eventTypeCode: o.types[0]?.code ?? null }))
   const [scope, setScope] = useState<EditScope>('THIS')
@@ -121,12 +129,10 @@ function EventFormView({ o, initial, detail, onClose }: { o: EventFormOptions; i
   const badLink = !!f.onlineUrl.trim() && !/^https?:\/\/.+/.test(f.onlineUrl.trim())
   const canSave = titleOk && !badTime && !needsProject && !badLink && !saving && !readOnly
 
-  // 겹치는 일정: 시간 · 사람이 바뀌면 조금 기다렸다 다시 본다
   const people = useMemo(
     () => (shared && f.audience === 'SELECTED' ? [o.me.id, ...f.attendeeIds] : [o.me.id]),
     [shared, f.audience, f.attendeeIds, o.me.id],
   )
-  // f 전체가 아니라 시간 칸만 본다
   const span = useMemo(
     () => ({ allDay: f.allDay, startDate: f.startDate, startTime: f.startTime, endDate: f.endDate, endTime: f.endTime }),
     [f.allDay, f.startDate, f.startTime, f.endDate, f.endTime],
@@ -146,7 +152,6 @@ function EventFormView({ o, initial, detail, onClose }: { o: EventFormOptions; i
     }
   }, [span, people, badTime, excludeId])
 
-  // 지우기: 버튼 → 확인 줄 (반복이면 위에서 고른 범위로 지운다)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const remove = async () => {
@@ -466,6 +471,7 @@ function EventFormView({ o, initial, detail, onClose }: { o: EventFormOptions; i
   )
 }
 
+/** 라벨 · 아이콘 · 도움말을 붙인 입력 칸 틀을 그린다. */
 function Field({ label, icon, hint, children }: { label: string; icon?: ReactNode; hint?: string; children: ReactNode }) {
   return (
     <label className={s.field}>
@@ -479,6 +485,7 @@ function Field({ label, icon, hint, children }: { label: string; icon?: ReactNod
   )
 }
 
+/** 날짜 입력 칸을 그린다. 빈 값으로는 바꾸지 않는다. */
 function DateInput({ value, min, onChange, label }: { value: string; min?: string; onChange: (v: string) => void; label: string }) {
   return (
     <span className={s.input} title={dotDate(value)}>
@@ -488,6 +495,7 @@ function DateInput({ value, min, onChange, label }: { value: string; min?: strin
   )
 }
 
+/** 시간 고르기 칸을 그린다. 목록에 없는 현재 값도 선택지에 넣는다. */
 function TimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const times = TIMES.includes(value) ? TIMES : [...TIMES, value].sort()
   return (

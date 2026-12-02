@@ -8,25 +8,25 @@ import { fileUrl, usePhotoOf } from '../../api/members'
 export { Dropdown, type DropdownOption } from './Dropdown'
 export { MemberPicker, type PickMember } from './MemberPicker'
 
+// @jbkim4040 @gaeul2854
+/** 참인 클래스 이름만 공백으로 잇는다. */
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
 
-/* ---------- Card ---------- */
+/** 카드 상자를 그린다. */
 export function Card({ className, ...rest }: HTMLAttributes<HTMLElement>) {
-  // data-snow-ledge: 크리스마스 테마에서 마우스 눈이 이 카드 윗변에 쌓인다 (components/theme/MouseEffects.tsx)
   return <section className={cx(s.card, className)} data-snow-ledge="" {...rest} />
 }
 
-/* ---------- SectionHead ---------- */
+/** 카드 머리 속성(아이콘 · 제목 · 오른쪽 덧붙임 · 링크). */
 type SectionHeadProps = {
   icon?: LucideIcon
   title: ReactNode
-  /** 제목 바로 뒤 (예: 개수 칩) */
   extra?: ReactNode
   link?: { to: string; label: string }
   onDark?: boolean
-  /** 카드 밖, 화면 바탕 위에 바로 놓일 때 (테마의 바탕 위 글자색) */
   onPage?: boolean
 }
+/** 카드 머리(아이콘 · 제목 · 오른쪽 링크)를 그린다. */
 export function SectionHead({ icon: Icon, title, extra, link, onDark, onPage }: SectionHeadProps) {
   return (
     <div className={cx(s.sectionHead, onDark && s.onDark, onPage && s.onPage)}>
@@ -45,9 +45,11 @@ export function SectionHead({ icon: Icon, title, extra, link, onDark, onPage }: 
   )
 }
 
-/* ---------- Chip ---------- */
+/** 칩 색조. */
 export type ChipTone = 'brand' | 'tint' | 'danger' | 'warning' | 'count' | 'muted' | 'positive' | 'gray' | 'plain'
+/** 칩 속성. */
 type ChipProps = { tone?: ChipTone; icon?: LucideIcon; children: ReactNode; className?: string }
+/** 색조와 아이콘을 고를 수 있는 작은 칩을 그린다. */
 export function Chip({ tone = 'brand', icon: Icon, children, className }: ChipProps) {
   return (
     <span className={cx(s.chip, s[`chip-${tone}`], className)}>
@@ -57,12 +59,8 @@ export function Chip({ tone = 'brand', icon: Icon, children, className }: ChipPr
   )
 }
 
-/* ---------- Avatar ---------- */
 const AVATAR_COLORS = ['var(--accent-3)', 'var(--accent-2)', 'var(--accent-line)', 'var(--accent)']
-/**
- * src: 프로필 사진. 넘기지 않으면 구성원 목록에서 이름으로 찾는다 (usePhotoOf).
- * 없거나 불러오지 못하면 이름 첫 글자 동그라미
- */
+/** 프로필 사진 동그라미를 그린다. src 를 넘기지 않으면 이름으로 사진을 찾고, 없거나 못 불러오면 이름 첫 글자를 보인다. */
 export function Avatar({ name, size = 26, colorIndex, src: given }: { name: string; size?: number; colorIndex?: number; src?: string | null }) {
   const idx = colorIndex ?? [...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AVATAR_COLORS.length
   const [broken, setBroken] = useState<string | null>(null)
@@ -80,6 +78,7 @@ export function Avatar({ name, size = 26, colorIndex, src: given }: { name: stri
     </span>
   )
 }
+/** 여러 사람의 아바타를 겹쳐 그린다. */
 export function AvatarStack({ names, size = 26 }: { names: string[]; size?: number }) {
   return (
     <span className={s.avatarStack}>
@@ -90,12 +89,12 @@ export function AvatarStack({ names, size = 26 }: { names: string[]; size?: numb
   )
 }
 
-/* ---------- Button ---------- */
+/** 버튼 속성(모양 · 아이콘). */
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** icon: 테두리 있는 정사각 아이콘 버튼, ghost: 배경 없는 아이콘 버튼 */
   variant?: 'primary' | 'secondary' | 'tint' | 'light' | 'ghost' | 'icon' | 'danger'
   icon?: LucideIcon
 }
+/** 모양(variant)과 아이콘을 고를 수 있는 버튼을 그린다. */
 export function Button({ variant = 'primary', icon: Icon, className, children, ...rest }: ButtonProps) {
   return (
     <button type="button" className={cx(s.button, s[`button-${variant}`], className)} {...rest}>
@@ -105,12 +104,13 @@ export function Button({ variant = 'primary', icon: Icon, className, children, .
   )
 }
 
-/* ---------- IconButton ---------- */
+/** 아이콘 버튼 속성(접근성 라벨 · 알림 점). */
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: LucideIcon
   label: string
   dot?: boolean
 }
+/** 아이콘만 있는 버튼을 그린다(알림 점을 붙일 수 있다). */
 export function IconButton({ icon: Icon, label, dot, className, ...rest }: IconButtonProps) {
   return (
     <button type="button" aria-label={label} className={cx(s.iconButton, className)} {...rest}>
@@ -120,8 +120,9 @@ export function IconButton({ icon: Icon, label, dot, className, ...rest }: IconB
   )
 }
 
-/* ---------- Progress ---------- */
+/** 진행 막대 속성. */
 type ProgressProps = { value: number; height?: number; color?: string; track?: string }
+/** 진행 막대를 그린다. */
 export function Progress({ value, height = 8, color, track }: ProgressProps) {
   return (
     <div
@@ -137,7 +138,7 @@ export function Progress({ value, height = 8, color, track }: ProgressProps) {
   )
 }
 
-/* ---------- Columns: 본문 + 오른쪽 360px 사이드 ---------- */
+/** 본문 + 오른쪽 사이드(기본 360px) 두 단을 그린다. */
 export function Columns({ main, side, sideWidth = 360 }: { main: ReactNode; side: ReactNode; sideWidth?: number }) {
   return (
     <div className={s.columns} style={{ '--side-w': `${sideWidth}px` } as CSSProperties}>
@@ -147,7 +148,7 @@ export function Columns({ main, side, sideWidth = 360 }: { main: ReactNode; side
   )
 }
 
-/* ---------- Breadcrumb ---------- */
+/** 화면 위치 경로(빵 부스러기)를 그린다. */
 export function Breadcrumb({ items }: { items: { label: string; to?: string }[] }) {
   return (
     <nav className={s.crumb} aria-label="위치">
@@ -161,7 +162,7 @@ export function Breadcrumb({ items }: { items: { label: string; to?: string }[] 
   )
 }
 
-/* ---------- Checkbox ---------- */
+/** 체크박스 속성. */
 type CheckboxProps = {
   checked: boolean
   onChange?: (checked: boolean) => void
@@ -170,6 +171,7 @@ type CheckboxProps = {
   children?: ReactNode
   className?: string
 }
+/** 색과 크기를 고를 수 있는 체크박스를 그린다. */
 export function Checkbox({ checked, onChange, color = 'var(--accent-2)', size = 18, children, className }: CheckboxProps) {
   return (
     <label className={cx(s.checkbox, className)}>
@@ -190,12 +192,13 @@ export function Checkbox({ checked, onChange, color = 'var(--accent-2)', size = 
   )
 }
 
-/* ---------- Segmented ---------- */
+/** 세그먼트 버튼 속성. */
 type SegmentedProps<T extends string> = {
   value: T
   options: { value: T; label: string }[]
   onChange: (v: T) => void
 }
+/** 여러 값 중 하나를 고르는 세그먼트 버튼을 그린다. */
 export function Segmented<T extends string>({ value, options, onChange }: SegmentedProps<T>) {
   return (
     <div className={s.segmented} role="tablist">
@@ -215,12 +218,13 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
   )
 }
 
-/* ---------- PillTabs (진한 선택 탭 + 개수) ---------- */
+/** 알약 탭 속성(개수 포함). */
 type PillTabsProps<T extends string> = {
   value: T
   options: { value: T; label: string; count?: number }[]
   onChange: (v: T) => void
 }
+/** 진한 선택 탭과 개수를 보이는 알약 탭을 그린다. */
 export function PillTabs<T extends string>({ value, options, onChange }: PillTabsProps<T>) {
   return (
     <div className={s.pillTabs} role="tablist">
@@ -241,13 +245,14 @@ export function PillTabs<T extends string>({ value, options, onChange }: PillTab
   )
 }
 
-/* ---------- FilterSelect (알약 모양 드롭다운) ---------- */
+/** 알약 드롭다운 속성. */
 type FilterSelectProps = {
   label: string
   value: string
   options: string[]
   onChange: (v: string) => void
 }
+/** '전체' 를 앞에 둔 알약 모양 거르기 드롭다운을 그린다. */
 export function FilterSelect({ label, value, options, onChange }: FilterSelectProps) {
   const opts = [{ value: '', label: `${label}: 전체` }, ...options.map((o) => ({ value: o, label: o }))]
   return (
@@ -268,7 +273,7 @@ export function FilterSelect({ label, value, options, onChange }: FilterSelectPr
   )
 }
 
-/* ---------- ListItem: 연한 배경 행 (앞 · 제목/설명 · 뒤) ---------- */
+/** 목록 행 속성(앞 · 제목 · 설명 · 뒤 · 링크). */
 type ListItemProps = {
   title: ReactNode
   meta?: ReactNode
@@ -276,10 +281,10 @@ type ListItemProps = {
   trailing?: ReactNode
   to?: string
   onClick?: () => void
-  /** plain: 배경 없이 */
   plain?: boolean
   className?: string
 }
+/** 연한 배경 목록 행을 그린다. to 가 있으면 링크, onClick 이 있으면 버튼이 된다. */
 export function ListItem({ title, meta, leading, trailing, to, onClick, plain, className }: ListItemProps) {
   const body = (
     <>
@@ -307,7 +312,7 @@ export function ListItem({ title, meta, leading, trailing, to, onClick, plain, c
   return <div className={cls}>{body}</div>
 }
 
-/* ---------- Note: 연한 파랑 안내 상자 ---------- */
+/** 연한 안내 상자(정보 · 주의)를 그린다. */
 export function Note({ icon: Icon, children, tone = 'info' }: { icon: LucideIcon; children: ReactNode; tone?: 'info' | 'warning' }) {
   return (
     <div className={cx(s.note, tone === 'warning' && s.noteWarning)}>
@@ -317,7 +322,7 @@ export function Note({ icon: Icon, children, tone = 'info' }: { icon: LucideIcon
   )
 }
 
-/* ---------- Switch ---------- */
+/** 켜고 끄는 스위치를 그린다. */
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
@@ -333,16 +338,16 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   )
 }
 
-/* ---------- Select (테두리 있는 드롭다운) ---------- */
+/** 테두리 드롭다운 속성. */
 type SelectProps<T extends string> = {
   value: T
   options: { value: T; label: string }[]
   onChange: (v: T) => void
   label?: string
   width?: number
-  /** 폼 안에서 쓰는 큰 모양 (가로를 채우고 높이 44px) */
   block?: boolean
 }
+/** 테두리 있는 드롭다운을 그린다. */
 export function Select<T extends string>({ value, options, onChange, label, width, block }: SelectProps<T>) {
   return (
     <Dropdown
@@ -363,7 +368,7 @@ export function Select<T extends string>({ value, options, onChange, label, widt
   )
 }
 
-/* ---------- Modal ---------- */
+/** 모달 창 속성. */
 type ModalProps = {
   title: ReactNode
   badge?: ReactNode
@@ -371,9 +376,9 @@ type ModalProps = {
   footer?: ReactNode
   width?: number
   children: ReactNode
-  /** 창을 가운데에서 옆으로 옮길 거리(px). 양수면 오른쪽 */
   offsetX?: number
 }
+/** 모달 창을 그린다. Esc 를 누르거나 바깥 막을 누르면 닫힌다. */
 export function Modal({ title, badge, onClose, footer, width = 1120, offsetX, children }: ModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -397,7 +402,7 @@ export function Modal({ title, badge, onClose, footer, width = 1120, offsetX, ch
   )
 }
 
-/* ---------- ConfirmDialog: 지우기 · 되살리기처럼 한 번 더 묻는 작은 창 ---------- */
+/** 확인 창 속성. */
 type ConfirmProps = {
   title: ReactNode
   children: ReactNode
@@ -408,6 +413,7 @@ type ConfirmProps = {
   onConfirm: () => void
   onClose: () => void
 }
+/** 지우기 · 되살리기처럼 한 번 더 묻는 작은 확인 창을 그린다. */
 export function ConfirmDialog({ title, children, confirmLabel, icon, danger, busy, onConfirm, onClose }: ConfirmProps) {
   return (
     <Modal
@@ -430,12 +436,12 @@ export function ConfirmDialog({ title, children, confirmLabel, icon, danger, bus
   )
 }
 
-/* ---------- Empty ---------- */
+/** 비어 있음 안내를 그린다. */
 export function Empty({ children }: { children: ReactNode }) {
   return <p className={s.empty}>{children}</p>
 }
 
-/* ---------- KeyValue ---------- */
+/** 이름 · 값 목록을 그린다. */
 export function KeyValue({ items }: { items: [string, ReactNode][] }) {
   return (
     <dl className={s.kv}>

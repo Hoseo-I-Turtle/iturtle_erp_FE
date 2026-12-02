@@ -3,7 +3,11 @@ import type { CalEvent } from '../../../mocks/calendar'
 import { barColor, eventMeta } from './eventStyle'
 import s from '../CalendarPage.module.css'
 
-/** 일정 한 줄: 색 막대 · 제목 · 시간/장소. 공용 · 내 일정은 누르면 고치기 창이 열린다 */
+// @jemin6372
+/**
+ * 일정 한 줄(색 막대 · 제목 · 시간/장소)을 그린다. 공용 · 내 일정은 누르면 고치기 창이 열린다.
+ * 캘린더 옆 카드와 일 · 목록 보기가 쓴다.
+ */
 export function EventRow({ e, compact }: { e: CalEvent; compact?: boolean }) {
   const ref = e.layer === 'public' || e.layer === 'personal' ? eventRefOf(e.id) : null
   const body = (

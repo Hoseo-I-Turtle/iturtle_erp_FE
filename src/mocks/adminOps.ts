@@ -1,4 +1,5 @@
-// 관리 · 권한 신청 / 감사 로그 / 공통코드 / GitHub 목업
+// @jemin6372 @gaeul2854
+/** 관리 화면 목업 권한 신청 한 건. */
 export type RoleRequest = {
   id: number
   who: string
@@ -21,7 +22,9 @@ export const roleRequests: RoleRequest[] = [
 ]
 export const ROLE_REQUEST_TOTALS = { APPROVED: 8, REJECTED: 1, EXPIRED: 3 }
 
+/** 감사 로그 분류. */
 export type AuditCategory = '권한' | '프로젝트' | '로그인' | '운영' | '콘텐츠' | '구성원'
+/** 관리 화면 목업 감사 로그 한 줄. */
 export type AuditLog = {
   at: string
   actor: string
@@ -46,6 +49,7 @@ export const auditLogs: AuditLog[] = [
   { at: '11/16 11:07', actor: '김민서', category: '운영', action: '공통코드 변경', target: 'FILE_POLICY / MAX_SIZE', change: 'ref1: 100 → 200 (MB)', ip: '10.8.0.12', ok: true },
 ]
 
+/** 공통코드 그룹(코드 · 이름 · 새로 만든 것인지). */
 export type CodeGroup = { code: string; name: string; isNew?: boolean }
 export const codeGroups: CodeGroup[] = [
   { code: 'AUTH_LOGIN_POLICY', name: '로그인 잠금 정책' },
@@ -60,6 +64,7 @@ export const codeGroups: CodeGroup[] = [
   { code: 'ROLE_CONFLICT', name: '같이 가질 수 없는 역할', isNew: true },
 ]
 
+/** 공통코드 목업 값 한 줄. */
 export type CodeRow = { code: string; name: string; ref1: string; ref2: string[]; ref4: string; enabled: boolean }
 export const codeRows: Record<string, { desc: string; columns: [string, string, string, string]; rows: CodeRow[] }> = {
   SSO_APP: {

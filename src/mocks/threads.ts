@@ -1,4 +1,5 @@
-// 프로젝트 스레드 목업 — docs/api/31-task.md 의 스레드 부분
+// @jemin6372 @gaeul2854
+/** 프로젝트 스레드 글 목업 한 건. */
 export type ThreadPost = {
   postId: number
   title: string | null
@@ -13,17 +14,14 @@ export type ThreadPost = {
   replyCount: number
   attachments: { name: string; size: string; kind: 'pdf' | 'image' }[]
   replies: { author: string; ago: string; body: string }[]
-  /** 연결한 자료실 자료 카드 (ERP-18). available=false 면 "볼 수 없는 자료" */
   documents?: ThreadDocumentCard[]
-  /** 본문에 링크한 다른 스레드 미리보기 (ERP-20) */
   mentions?: ThreadMentionCard[]
-  /** 내가 고칠 수 있는 글인지 (서버 permissions.canEdit) */
   canEdit?: boolean
-  /** 지울 수 있는지 · 고정할 수 있는지 (서버 permissions, ERP-33). 목업은 없으면 된다고 본다 */
   canDelete?: boolean
   canPin?: boolean
 }
 
+/** 스레드 글에 연결한 자료 카드. */
 export type ThreadDocumentCard = {
   documentId: number
   available: boolean
@@ -32,6 +30,7 @@ export type ThreadDocumentCard = {
   visibility: 'LAB' | 'PROJECT_MEMBERS' | 'PRIVATE' | null
   author: string | null
 }
+/** 스레드 글에 링크한 다른 스레드 카드. */
 export type ThreadMentionCard = {
   projectKey: string
   threadId: number

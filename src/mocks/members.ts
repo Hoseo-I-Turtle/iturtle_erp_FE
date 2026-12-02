@@ -1,5 +1,7 @@
-// 구성원 목업 — 필드 이름은 docs/api/10-member.md 를 따른다
+// @jbkim4040 @gaeul2854
+/** 구성원 종류: 교수 · 학생 · 인턴. */
 export type MemberType = 'PROFESSOR' | 'STUDENT' | 'INTERN'
+/** 목업 구성원 상태: 재실 · 졸업 · 꺼짐. */
 export type MemberStatus = 'ACTIVE' | 'GRADUATED' | 'DISABLED'
 
 export const MEMBER_TYPE_NAME: Record<MemberType, string> = {
@@ -8,6 +10,7 @@ export const MEMBER_TYPE_NAME: Record<MemberType, string> = {
   INTERN: '인턴',
 }
 
+/** 구성원 화면의 구성원 한 명(필드 이름은 회원 API 를 따른다). */
 export type Member = {
   memberId: number
   memberNo: string
@@ -18,15 +21,15 @@ export type Member = {
   email: string | null
   phone: string | null
   phonePublic: boolean
-  joinedAt: string // YYYY.MM.DD
+  joinedAt: string
   graduatedAt?: string
   githubLogin: string | null
-  /** 프로필 사진 주소 (없으면 이름 첫 글자) */
   photoUrl?: string | null
   roles: string[]
   projects: { name: string; role: string; category: string }[]
 }
 
+/** 목업 구성원 한 명을 만든다. */
 const m = (
   memberId: number,
   name: string,
@@ -82,5 +85,4 @@ export const members: Member[] = [
   m(23, '배수아', 'STUDENT', '석사 졸업 · 카카오', '2022.03.02', { status: 'GRADUATED', graduatedAt: '2024.02.20' }),
 ]
 
-/** 디자인 시안 숫자 (재실 10 · 졸업생 24) 를 맞추기 위한 전체 졸업생 수 */
 export const GRADUATE_TOTAL = 24

@@ -2,18 +2,19 @@ import { useState } from 'react'
 import { Eye, EyeOff, Lock } from 'lucide-react'
 import s from './auth.module.css'
 
+// @jemin6372 @gaeul2854
+/** 비밀번호 입력 속성. */
 type Props = {
   value: string
   onChange: (v: string) => void
   invalid?: boolean
   autoComplete?: string
   placeholder?: string
-  /** 폼으로 낼 때의 파라미터 이름 (로그인 폼은 password) */
   name?: string
   required?: boolean
 }
 
-/** 자물쇠 아이콘 + 보기/숨기기 버튼이 있는 비밀번호 입력 */
+/** 자물쇠 아이콘과 보기/숨기기 버튼이 있는 비밀번호 입력을 그린다. 계정 화면들이 쓴다. */
 export function PasswordInput({ value, onChange, invalid, autoComplete, placeholder, name, required }: Props) {
   const [show, setShow] = useState(false)
   return (

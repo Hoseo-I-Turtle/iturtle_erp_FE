@@ -4,7 +4,8 @@ import { Button, Card, Chip, Switch } from '../../../components/ui'
 import type { ProfileData } from '../../../api/admin'
 import s from '../ProfilePage.module.css'
 
-/** 내 서비스 권한: 연구실 전체 역할 · 프로젝트별 Vault/Jenkins */
+// @jemin6372
+/** 내 서비스 권한 카드(연구실 전체 역할 · 프로젝트별 Vault/Jenkins)를 그린다. */
 export function ServicePermsCard({ data }: { data: ProfileData }) {
   return (
     <Card>
@@ -36,6 +37,7 @@ export function ServicePermsCard({ data }: { data: ProfileData }) {
   )
 }
 
+/** GitHub 카드 속성. */
 type GithubProps = {
   github: ProfileData['github']
   githubMsg: { ok: boolean; message: string } | null
@@ -43,7 +45,7 @@ type GithubProps = {
   onUnlink: () => void
 }
 
-/** GitHub 계정 연결 · 해제 */
+/** GitHub 계정 연결 · 해제 카드를 그린다. */
 export function GithubLinkCard({ github, githubMsg, onLink, onUnlink }: GithubProps) {
   return (
     <Card>
@@ -72,9 +74,10 @@ export function GithubLinkCard({ github, githubMsg, onLink, onUnlink }: GithubPr
   )
 }
 
+/** 알림 받기 카드 속성. */
 type PrefsProps = { prefs: ProfileData['prefs']; prefError: string; onToggle: (key: string, enabled: boolean) => void }
 
-/** 알림 받기 (필독 · 권한 알림은 끌 수 없음) */
+/** 알림 받기 설정 카드를 그린다(필독 · 권한 알림은 끌 수 없다). */
 export function NotiPrefsCard({ prefs, prefError, onToggle }: PrefsProps) {
   return (
     <Card>

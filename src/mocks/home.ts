@@ -1,7 +1,9 @@
-// 홈 화면 목업 데이터 — 백엔드 API가 생기면 이 파일을 fetch 호출로 교체한다.
 import type { ChipTone } from '../components/ui'
 
+// @gaeul2854
+/** 홈 "꼭 확인" 항목 종류: 공지 · 투표 · 일정 맞추기 · 보고. */
 export type MustCheckKind = 'notice' | 'vote' | 'schedule-poll' | 'report'
+/** 홈 "꼭 확인" 항목 한 건. */
 export type MustCheck = {
   id: string
   kind: MustCheckKind
@@ -12,6 +14,7 @@ export type MustCheck = {
   to: string
 }
 
+/** 홈 내 작업 한 줄. */
 export type Task = {
   key: string
   title: string
@@ -20,6 +23,7 @@ export type Task = {
   status: { label: string; tone: ChipTone }
 }
 
+/** 홈 내 프로젝트 카드. */
 export type ProjectSummary = {
   id: string
   category: string
@@ -31,7 +35,9 @@ export type ProjectSummary = {
   activity: string
 }
 
+/** 이번 주 일정 범위: 공용 · 개인. */
 export type EventScope = '공용' | '개인'
+/** 홈 이번 주 일정 한 줄. */
 export type WeekEvent = {
   id: string
   title: string
@@ -40,8 +46,10 @@ export type WeekEvent = {
   color: string
 }
 
+/** 홈 공지 한 줄. */
 export type NoticeSummary = { id: string; title: string; meta: string; pinned?: boolean }
 
+/** 홈 연결 서비스 카드(Penpot · Jenkins · Vault · GitHub). */
 export type Service = { name: string; desc: string; icon: 'penpot' | 'jenkins' | 'vault' | 'github'; enabled: boolean; url?: string }
 
 export const mustCheck: MustCheck[] = [

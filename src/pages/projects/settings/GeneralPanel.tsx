@@ -18,9 +18,10 @@ import {
 import type { ProjectStatusLive } from '../../../api/projects'
 import s from './panels.module.css'
 
+// @jemin6372
+/** 일반 패널이 받는 프로젝트 설정과 설정 바꾸기 동작이다. */
 type Props = { settings: ProjectSettings; onChange: (p: Partial<ProjectSettings>) => void }
 
-/** 프로젝트 관리자가 고를 수 있는 상태 (보관은 보관 · 삭제 메뉴에서) */
 const STATUS_OPTIONS: { value: Exclude<ProjectStatusLive, 'ARCHIVED'>; label: string; hint: string; icon: typeof Sprout }[] = [
   { value: 'PREPARING', label: '준비', hint: '아직 시작 전이에요', icon: Sprout },
   { value: 'ACTIVE', label: '진행', hint: '주간 보고에 이 프로젝트 칸이 생겨요', icon: PlayCircle },
@@ -28,7 +29,10 @@ const STATUS_OPTIONS: { value: Exclude<ProjectStatusLive, 'ARCHIVED'>; label: st
   { value: 'DONE', label: '완료', hint: '끝났어요 (보관은 따로)', icon: CheckCircle2 },
 ]
 
-/** 설정 › 일반: 이름 · 키 · 설명 · 종류 · 기간 · 공개 범위 · 상태 (P-4, 키는 P-5b) */
+/**
+ * 이름 · 설명 · 분류 · 기간 · 공개 범위 · 상태를 고쳐 저장하고 키 바꾸기 카드를 함께 그린다.
+ * 프로젝트 설정 화면이 쓴다.
+ */
 export function GeneralPanel({ settings, onChange }: Props) {
   const options = useCreateOptions()
   const [f, setF] = useState(() => pick(settings))
@@ -39,7 +43,6 @@ export function GeneralPanel({ settings, onChange }: Props) {
   const dirty = JSON.stringify(f) !== JSON.stringify(base)
   const periodBad = !!f.startsOn && !!f.endsOn && f.endsOn < f.startsOn
   const readOnly = archived || !settings.canManage
-  // 진행 ↔ 다른 상태: 주간 보고 대상(진행 중 프로젝트만 칸이 생김)이 바뀐다
   const reportChanges = f.status !== base.status && (f.status === 'ACTIVE' || base.status === 'ACTIVE')
 
   const save = () => {
@@ -179,6 +182,7 @@ export function GeneralPanel({ settings, onChange }: Props) {
   )
 }
 
+/** 설정에서 일반 패널이 고치는 필드만 뽑아 입력 초기값과 변경 비교 기준으로 쓴다. */
 const pick = (p: ProjectSettings) => ({
   name: p.name,
   description: p.description,
@@ -189,7 +193,7 @@ const pick = (p: ProjectSettings) => ({
   status: p.status,
 })
 
-/** 키 바꾸기 (P-5b). Vault · Jenkins 를 켠 프로젝트는 서버가 막는다 (P151) — 미리 알려 준다 */
+/** 프로젝트 키를 바꾸고 새 키 주소로 옮긴다. Vault · Jenkins 를 켠 프로젝트는 서버가 막으므로 미리 알린다. */
 function KeyCard({ settings, readOnly }: { settings: ProjectSettings; readOnly: boolean }) {
   const navigate = useNavigate()
   const [key, setKey] = useState(settings.projectKey)

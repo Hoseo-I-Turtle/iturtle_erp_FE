@@ -4,8 +4,9 @@ import type { CalEvent } from '../../../mocks/calendar'
 import { chipStyle } from './eventStyle'
 import s from '../CalendarPage.module.css'
 
+// @jemin6372
+/** 월 · 주 표가 받는 값이다. 보여 줄 주(월 보기는 전체, 주 보기는 고른 날의 주) · 날짜별 일정과 날 고르기 콜백을 담는다. */
 type Props = {
-  /** 보여 줄 주 (월 보기는 전체, 주 보기는 고른 날의 주) */
   weeks: Date[][]
   cursor: Date
   view: 'month' | 'week'
@@ -15,7 +16,10 @@ type Props = {
   onSelect: (d: Date) => void
 }
 
-/** 월 · 주 보기: 요일 머리 + 날짜 칸 (칸 안에 일정 칩) */
+/**
+ * 월 · 주 보기 표(요일 머리와 날짜 칸, 칸 안 일정 칩)를 그린다.
+ * 캘린더 화면(CalendarPage)이 쓴다.
+ */
 export function MonthGrid({ weeks, cursor, view, todayKey, selectedKey, byDate, onSelect }: Props) {
   return (
     <>

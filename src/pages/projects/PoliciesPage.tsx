@@ -65,6 +65,8 @@ import {
 } from '../../api/policies'
 import s from './PoliciesPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** 거짓 값을 뺀 클래스 이름들을 공백으로 이어 붙인다. */
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
 
 const STATUS_TONE: Record<PolicyStatus, ChipTone> = {
@@ -74,7 +76,6 @@ const STATUS_TONE: Record<PolicyStatus, ChipTone> = {
   RETIRED: 'muted',
   SUPERSEDED: 'muted',
 }
-/** 종류별 색 (왼쪽 막대 · 칩) */
 const CATEGORY_CLASS: Record<PolicyCategory, string> = {
   OPERATION: s.catOperation,
   DESIGN: s.catDesign,
@@ -82,6 +83,7 @@ const CATEGORY_CLASS: Record<PolicyCategory, string> = {
   AI_GUIDE: s.catAi,
 }
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as PolicyCategory[]
+/** 정책 목록에서 고른 상태 묶음(살아 있음 · 검토 필요 · 비활성)을 가리킨다. */
 type View = 'live' | 'attention' | 'inactive'
 const VIEW_STATUSES: Record<View, PolicyStatus[] | undefined> = {
   live: undefined,
@@ -89,12 +91,14 @@ const VIEW_STATUSES: Record<View, PolicyStatus[] | undefined> = {
   inactive: ['RETIRED', 'SUPERSEDED'],
 }
 
+/** 결정한 쪽 값('ai' · 'human')을 화면 글(AI · 사람 · —)로 바꾼다. */
 const who = (v: string | null) => (v === 'ai' ? 'AI' : v === 'human' ? '사람' : '—')
+/** 커밋 SHA 를 앞 7자로 줄인다. */
 const shortSha = (sha: string) => sha.slice(0, 7)
 
 /**
- * 프로젝트 › 정책 (ERP-41): 정한 규칙과 그 이유. 목록 · 상세(정형 규칙 · 근거 · 커밋 · 이력 · 댓글) · 남기기 · 고치기.
- * 연구실 전체 규칙은 ERP 프로젝트의 정책 탭 (LAB 프로젝트는 없앰, ERP-46). AI 는 MCP find_policies · save_policy 로 같은 정책을 읽고 남긴다.
+ * 프로젝트 정책 탭 화면이다. 주소에 따라 목록 · 상세 · 새로 남기기 · 고치기 중 하나를 그린다.
+ * AI 는 MCP find_policies · save_policy 로 같은 정책을 읽고 남긴다.
  */
 export function PoliciesPage() {
   const { key = '', policyKey } = useParams()
@@ -105,8 +109,7 @@ export function PoliciesPage() {
   return <PolicyListView projectKey={key} />
 }
 
-// ─────────────── 목록 ───────────────
-
+/** 종류 · 상태 묶음 · 검색어로 정책을 거른 목록을 그리고, 끝에 닿으면 다음 페이지를 이어 붙인다. */
 function PolicyListView({ projectKey }: { projectKey: string }) {
   const [category, setCategory] = useState<'ALL' | PolicyCategory>('ALL')
   const [view, setView] = useState<View>('live')
@@ -114,7 +117,6 @@ function PolicyListView({ projectKey }: { projectKey: string }) {
   const [applied, setApplied] = useState('')
   const filter = { query: applied, categories: category === 'ALL' ? undefined : [category], statuses: VIEW_STATUSES[view] }
   const list = usePolicies(projectKey, filter)
-  // 목록 끝에 닿으면 같은 조건의 다음 페이지를 이어 붙인다
   const more = useLoadMore(list, list.data?.hasNext, (d) => fetchMorePolicies(projectKey, filter, d))
 
   return (
@@ -179,6 +181,7 @@ function PolicyListView({ projectKey }: { projectKey: string }) {
   )
 }
 
+/** 정책 한 줄(키 · 제목 · 규칙 · 지킬 것/금지 개수 · 범위 · 근거 · 댓글 수 · 상태 칩)을 상세 링크로 그린다. */
 function PolicyRow({ projectKey, policy: p }: { projectKey: string; policy: Policy }) {
   const spec = specOf(p)
   return (
@@ -211,8 +214,7 @@ function PolicyRow({ projectKey, policy: p }: { projectKey: string; policy: Poli
   )
 }
 
-// ─────────────── 상세 ───────────────
-
+/** 정책 상세를 불러와 본문을 그리고, 본문에서 바뀐 내용을 리소스에 반영한다. */
 function PolicyDetailView({ projectKey, policyKey }: { projectKey: string; policyKey: string }) {
   const detail = usePolicy(projectKey, policyKey)
   return (
@@ -222,6 +224,10 @@ function PolicyDetailView({ projectKey, policyKey }: { projectKey: string; polic
   )
 }
 
+/**
+ * 정책 상세(정형 규칙 · 정보 · 근거 · 커밋 · 이전 버전 · 댓글)를 그린다.
+ * 쓸 수 있으면 확인(그대로 맞음) · 폐기로 상태를 바꾼다.
+ */
 function PolicyDetailBody({ projectKey, d, onChange }: { projectKey: string; d: PolicyDetail; onChange: (d: PolicyDetail) => void }) {
   const me = useMe().data
   const p = d.policy
@@ -347,7 +353,10 @@ function PolicyDetailBody({ projectKey, d, onChange }: { projectKey: string; d: 
   )
 }
 
-/** 정형 규칙: 언제 · 해야 할 것 · 하지 말 것 · 예외 · 예시 */
+/**
+ * 정형 규칙(언제 · 해야 할 것 · 하지 말 것 · 예외 · 예시) 카드를 그린다.
+ * 비어 있으면 쓸 수 있는 사람에게만 채우라는 안내를 보인다.
+ */
 function SpecCard({ spec, canWrite }: { spec: PolicySpec; canWrite: boolean }) {
   if (isSpecEmpty(spec)) {
     if (!canWrite) return null
@@ -379,6 +388,7 @@ function SpecCard({ spec, canWrite }: { spec: PolicySpec; canWrite: boolean }) {
   )
 }
 
+/** 아이콘 · 제목이 붙은 규칙 항목 목록을 그린다. 항목이 없으면 그리지 않는다. */
 function SpecList({ title, icon: Icon, tone, items }: { title: string; icon: LucideIcon; tone: string; items: string[] }) {
   if (items.length === 0) return null
   return (
@@ -398,6 +408,7 @@ function SpecList({ title, icon: Icon, tone, items }: { title: string; icon: Luc
   )
 }
 
+/** 좋은 예 · 나쁜 예 코드 조각들을 코드 블록으로 그린다. */
 function ExampleBlock({ good, items }: { good: boolean; items: string[] }) {
   const Icon = good ? ThumbsUp : ThumbsDown
   return (
@@ -414,6 +425,7 @@ function ExampleBlock({ good, items }: { good: boolean; items: string[] }) {
   )
 }
 
+/** 정책 정보(고른 사람 · 범위 · 출처 · 남긴 사람 등)를 이름-값 목록 카드로 그린다. */
 function InfoCard({ p, base }: { p: Policy; base: string }) {
   const items: [string, ReactNode][] = [
     ['고른 사람', who(p.decidedBy)],
@@ -467,10 +479,11 @@ function InfoCard({ p, base }: { p: Policy; base: string }) {
 const KIND_ICON: Record<EvidenceKind, LucideIcon> = { CODE: FileCode2, TEST: FlaskConical, MIGRATION: Database }
 const KIND_LABEL: Record<EvidenceKind, string> = { CODE: '코드', TEST: '테스트', MIGRATION: '마이그레이션' }
 
+/** 근거의 종류를 돌려준다. 서버 값이 없으면 raw 의 test: · migration: 접두어로 판단한다. */
 const kindOf = (e: PolicyEvidence): EvidenceKind =>
   e.kind ?? (e.raw.startsWith('test:') ? 'TEST' : e.raw.startsWith('migration:') ? 'MIGRATION' : 'CODE')
 
-/** 파일 이름 · 폴더로 나눔 (경로를 모르면 raw 그대로) */
+/** 근거 경로를 파일 이름과 폴더로 나눈다. 현재 경로를 모르면 raw 를 그대로 이름으로 쓴다. */
 const splitPath = (e: PolicyEvidence) => {
   if (!e.currentPath) return { name: e.raw, dir: null }
   const i = e.currentPath.lastIndexOf('/')
@@ -483,6 +496,7 @@ const EVIDENCE_STATE: Record<string, { label: string; cls: string }> = {
   BROKEN: { label: '사라짐', cls: s.stateGone },
 }
 
+/** 정책을 지키는 코드 근거 목록을 종류 아이콘 · 파일 · 상태(그대로 · 바뀜 · 사라짐)와 함께 그린다. */
 function EvidenceCard({ evidence }: { evidence: PolicyEvidence[] }) {
   return (
     <Card className={s.card}>
@@ -536,6 +550,7 @@ function EvidenceCard({ evidence }: { evidence: PolicyEvidence[] }) {
   )
 }
 
+/** 정책과 이어진 커밋들을 시간 순 타임라인으로 그린다. 정책을 정한 커밋은 따로 표시한다. */
 function CommitsCard({ commits }: { commits: PolicyCommit[] }) {
   return (
     <Card className={s.card}>
@@ -581,6 +596,7 @@ function CommitsCard({ commits }: { commits: PolicyCommit[] }) {
   )
 }
 
+/** 정책의 이전 버전(버전 번호 · 제목 · 규칙 · 시각) 타임라인을 그린다. */
 function VersionsCard({ versions }: { versions: PolicyVersion[] }) {
   return (
     <Card className={s.card}>
@@ -610,8 +626,7 @@ function VersionsCard({ versions }: { versions: PolicyVersion[] }) {
   )
 }
 
-// ─────────────── 남기기 · 고치기 ───────────────
-
+/** 고칠 정책을 불러와 기존 값이 채워진 정책 폼을 연다. */
 function PolicyEdit({ projectKey, policyKey }: { projectKey: string; policyKey: string }) {
   const detail = usePolicy(projectKey, policyKey)
   return (
@@ -623,6 +638,7 @@ function PolicyEdit({ projectKey, policyKey }: { projectKey: string; policyKey: 
 
 const SOURCES: PolicySource[] = ['SCREEN', 'CHAT', 'MINUTE', 'THREAD']
 
+/** 정형 규칙 중 여러 줄로 입력하는 목록 칸의 키를 가리킨다. */
 type SpecListKey = 'musts' | 'mustNots' | 'exceptions' | 'goodExamples' | 'badExamples'
 const SPEC_FIELDS: { key: SpecListKey; label: string; placeholder: string; code?: boolean; icon: LucideIcon; tone: string }[] = [
   { key: 'musts', label: '해야 할 것', placeholder: 'X-Hub-Signature-256 을 비밀값으로 확인한다', icon: CircleCheck, tone: s.itemMust },
@@ -632,6 +648,7 @@ const SPEC_FIELDS: { key: SpecListKey; label: string; placeholder: string; code?
   { key: 'badExamples', label: '나쁜 예', placeholder: 'if (!ALLOWED_IPS.contains(ip)) return 403', code: true, icon: ThumbsDown, tone: s.itemMustNot },
 ]
 
+/** 정책을 새로 남기거나 고치는 폼이다. 제목 · 규칙 · 정형 규칙 · 이유 · 범위 · 출처 · 근거를 받아 저장한다. */
 function PolicyForm({ projectKey, editing }: { projectKey: string; editing?: Policy }) {
   const navigate = useNavigate()
   const base = `/projects/${projectKey}/policies`
@@ -659,7 +676,6 @@ function PolicyForm({ projectKey, editing }: { projectKey: string; editing?: Pol
 
   const lines = (v: string) => v.split('\n').map((x) => x.trim()).filter(Boolean)
   const setList = (k: SpecListKey, next: string[]) => setLists((prev) => ({ ...prev, [k]: next }))
-  /** 빈 줄은 뺌. 예시는 줄바꿈 · 들여쓰기를 살리고 끝 공백만 정리 */
   const clean = (k: SpecListKey) => lists[k].map((x) => (k === 'goodExamples' || k === 'badExamples' ? x.replace(/\s+$/, '') : x.trim())).filter((x) => x.trim())
 
   const save = async () => {
@@ -788,7 +804,7 @@ function PolicyForm({ projectKey, editing }: { projectKey: string; editing?: Pol
   )
 }
 
-/** 한 줄씩 더하고 빼는 목록 입력 (최대 10개) */
+/** 한 줄씩 더하고 빼는 정형 규칙 목록 입력이다. 정해진 개수까지만 더할 수 있다. */
 function ListInput({ field: f, values, onChange }: { field: (typeof SPEC_FIELDS)[number]; values: string[]; onChange: (next: string[]) => void }) {
   const Icon = f.icon
   const full = values.length >= SPEC_LIMITS.items

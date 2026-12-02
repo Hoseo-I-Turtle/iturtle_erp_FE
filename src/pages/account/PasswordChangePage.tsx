@@ -9,21 +9,21 @@ import { fetchMe } from '../../api/members'
 import { PasswordInput } from './PasswordInput'
 import s from './auth.module.css'
 
-/** 목업의 내 로그인 ID */
 const MOCK_LOGIN_ID = 'minseo'
 
-/** 백엔드 CredentialPolicyService: 10~64자(코드 포인트), UTF-8 72바이트 이하, 로그인 ID 와 다름(대소문자 무시) */
+// @jemin6372 @gaeul2854
+/** 비밀번호가 서버 규칙의 길이(10~64자, UTF-8 72바이트 이하)를 지키는지 본다. */
 const lengthOk = (v: string) => {
   const n = [...v].length
   return n >= 10 && n <= 64 && new TextEncoder().encode(v).length <= 72
 }
 
+/** 비밀번호를 바꾸는 사람: 임시 비밀번호라 강제로 왔는지와 로그인 ID. */
 type Who = { forced: boolean; loginId: string | null }
 
 /**
- * 비밀번호 변경 (백엔드 경로 /account/password — 임시 비밀번호로 로그인하면 백엔드가 여기로 보낸다).
- * 실서버: 내 정보(GET /members/me)가 403 A001 이면 임시 비밀번호 상태(강제), 200 이면 스스로 들어온 것.
- * 바꾸면 응답의 redirectUrl 로 간다 — 비밀번호 변경 때문에 멈췄던 SSO 로그인이 있으면 그 인가 주소, 없으면 /.
+ * 비밀번호 변경 화면(/account/password). 내 정보가 403 A001 이면 임시 비밀번호 상태(강제)로 본다.
+ * 바꾸면 응답의 redirectUrl 로 가서 멈췄던 SSO 로그인을 이어 간다.
  */
 export function PasswordChangePage() {
   const navigate = useNavigate()
@@ -44,7 +44,6 @@ export function PasswordChangePage() {
     fetchMe()
       .then((me) => alive && setWho({ forced: me.passwordChangeRequired, loginId: me.loginId }))
       .catch((e) => {
-        // A001 = 임시 비밀번호 상태라 다른 API 가 막혀 있다. 로그인 ID 는 서버가 확인한다
         if (alive && e instanceof ApiError && e.code === 'A001') setWho({ forced: true, loginId: null })
       })
     return () => {
@@ -76,7 +75,6 @@ export function PasswordChangePage() {
         })
         const to = res?.redirectUrl
         if (to && to !== '/') {
-          // 멈췄던 SSO 로그인(/oauth2/authorize?…)을 브라우저가 이어 간다
           keepModeAcrossReload()
           window.location.assign(to)
           return

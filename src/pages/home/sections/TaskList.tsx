@@ -3,7 +3,11 @@ import { Chip, Empty } from '../../../components/ui'
 import type { Task } from '../../../mocks/home'
 import s from '../HomePage.module.css'
 
-/** 작업 줄 목록: 키 · 제목 · 프로젝트 · 기한 · 상태 */
+// @jemin6372
+/**
+ * 작업을 키 · 제목 · 프로젝트 · 기한 · 상태 줄로 그리고, 없으면 받은 빈 문구를 보인다.
+ * 홈 화면(HomePage)의 내 작업 · 검토 대기 칸이 쓴다.
+ */
 export function TaskList({ tasks, empty }: { tasks: Task[]; empty: string }) {
   if (tasks.length === 0) return <Empty>{empty}</Empty>
   return (

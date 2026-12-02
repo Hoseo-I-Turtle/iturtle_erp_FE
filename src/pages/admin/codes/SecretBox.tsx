@@ -2,9 +2,14 @@ import { Copy, Lock } from 'lucide-react'
 import { Button } from '../../../components/ui'
 import s from '../CodesPage.module.css'
 
+// @jemin6372
+/** 시크릿 값을 앞 8자와 뒤 4자만 남기고 가린다. */
 const masked = (v: string) => v.slice(0, 8) + '•'.repeat(Math.max(0, v.length - 12)) + v.slice(-4)
 
-/** 새로 발급한 client secret (한 번만 보임) */
+/**
+ * 새로 발급한 SSO client secret 을 가린 채 보여 주고 복사 버튼을 둔다. 값은 이때 한 번만 보인다.
+ * 공통코드 화면(CodesPage)이 발급 직후 띄운다.
+ */
 export function SecretBox({ secret, copied, onCopy }: { secret: { app: string; value: string }; copied: boolean; onCopy: () => void }) {
   return (
     <div className={s.secret}>

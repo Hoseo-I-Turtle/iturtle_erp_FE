@@ -1,39 +1,36 @@
-// 화면 데이터 훅: 목업 모드면 목업을 바로 주고, 실서버 모드면 API 를 불러 화면 모양으로 바꾼 값을 준다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getDataMode } from '../lib/dataMode'
 import { ApiError } from './client'
 
+// @gaeul2854
+/** useResource 가 돌려주는 값: 데이터 · 오류 · 불러오는 중 · 다시 불러오기 · 직접 고치기. */
 export type Resource<T> = {
   data: T | undefined
   loading: boolean
   error: string | null
   reload: () => void
-  /** 낙관적 업데이트 (화면에서 바로 고치고, 저장은 따로 부른다) */
   setData: (f: (prev: T) => T) => void
 }
 
-/* 만들기 · 지우기 뒤에 화면의 모든 목록을 다시 불러오게 하는 신호 (목업이면 목업을 다시 계산한다) */
 let version = 0
 const listeners = new Set<() => void>()
+/** invalidateAll 신호 구독자를 등록하고 해지 함수를 돌려준다. */
 const subscribe = (l: () => void) => {
   listeners.add(l)
   return () => {
     listeners.delete(l)
   }
 }
-/** 저장한 뒤 부른다: useResource 를 쓰는 화면이 모두 새 데이터를 받는다 */
+/** useResource 를 쓰는 모든 화면이 데이터를 다시 받게 한다. 저장한 뒤 부른다. */
 export function invalidateAll() {
   version++
   listeners.forEach((l) => l())
 }
 
+/** 불러온 키 · 데이터 · 오류. */
 type State<T> = { key: string; data: T | undefined; error: string | null }
 
-/**
- * @param key  이 값이 바뀌면 다시 불러온다 (JSON 으로 비교)
- * @param mock 목업 모드에서 쓸 값
- * @param live 실서버 모드에서 부를 함수 (API 응답 → 화면 모양 변환까지)
- */
+/** 목업 모드면 mock 값을, 실서버 모드면 live 를 불러 화면 데이터로 준다. key 가 (JSON 으로 비교해) 바뀌면 다시 불러온다. */
 export function useResource<T>(key: unknown, mock: () => T, live: () => Promise<T>): Resource<T> {
   const isLive = getDataMode() === 'live'
   const [tick, setTick] = useState(0)
@@ -44,7 +41,6 @@ export function useResource<T>(key: unknown, mock: () => T, live: () => Promise<
     isLive ? { key: '', data: undefined, error: null } : { key: reqKey, data: mock(), error: null },
   )
 
-  // 목업: 키가 바뀌면 그 자리에서 다시 계산한다 (렌더 중 파생 상태)
   if (!isLive && state.key !== reqKey) setState({ key: reqKey, data: mock(), error: null })
 
   const liveRef = useRef(live)
@@ -80,7 +76,7 @@ export function useResource<T>(key: unknown, mock: () => T, live: () => Promise<
   }
 }
 
-/** 실서버 모드일 때만 API 를 부르는 저장 동작. 목업 모드에서는 아무것도 하지 않는다. */
+/** 실서버 모드일 때만 저장 API 를 부른다. 목업 모드에서는 아무것도 하지 않고 undefined 를 돌려준다. */
 export async function whenLive<T>(call: () => Promise<T>): Promise<T | undefined> {
   if (getDataMode() !== 'live') return undefined
   return call()

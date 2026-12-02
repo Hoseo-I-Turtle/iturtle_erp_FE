@@ -27,15 +27,16 @@ const CAT_TONE: Record<AuditCategoryView, string> = {
   회계: s.cOrange,
 }
 
-/** CSV 한 칸: 쉼표 · 따옴표 · 줄바꿈이 있으면 따옴표로 감싼다 */
+// @jemin6372 @gaeul2854
+/** CSV 한 칸 값을 쉼표 · 따옴표 · 줄바꿈이 있으면 따옴표로 감싸 돌려준다. */
 const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+/** 중복을 없애고 정렬한 목록을 돌려준다. */
 const uniq = (xs: string[]) => [...new Set(xs)].sort()
 
-/** 목업: 보이는 목록을 브라우저에서 CSV 로 만든다 */
+/** 목업 모드에서 보이는 감사 기록을 브라우저에서 CSV 로 만들어 내려받게 한다. */
 function exportMockCsv(rows: AuditRow[]) {
   const head = ['시각', '행위자', '분류', '사건', '대상', '바뀐 내용', 'IP', '결과']
   const body = rows.map((l) => [l.at, l.actor, l.category, l.action, l.target, l.change, l.ip, l.ok ? '성공' : '실패'].map(cell).join(','))
-  // 엑셀에서 한글이 깨지지 않도록 BOM 을 붙인다
   const blob = new Blob(['﻿' + [head.join(','), ...body].join('\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const el = document.createElement('a')
@@ -45,12 +46,16 @@ function exportMockCsv(rows: AuditRow[]) {
   URL.revokeObjectURL(url)
 }
 
-/** 보여 줄 페이지 번호: 앞 3쪽 … 마지막 */
+/** 페이지 이동 버튼에 보여 줄 번호(앞 3쪽과 마지막 쪽)를 계산한다. */
 function pageNumbers(total: number) {
   if (total <= 4) return { head: Array.from({ length: total }, (_, i) => i + 1), last: null }
   return { head: [1, 2, 3], last: total }
 }
 
+/**
+ * 관리 › 감사 로그 화면을 그린다. 기간 · 행위자 · 분류 · 대상으로 기록을 걸러 쪽 단위로 보여 주고 CSV 로 내보낸다.
+ * 라우터(App)가 관리 메뉴에 둔다.
+ */
 export function AuditPage() {
   const [period, setPeriod] = useState('최근 7일')
   const [actor, setActor] = useState('')
@@ -58,7 +63,6 @@ export function AuditPage() {
   const [target, setTarget] = useState('')
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState(0)
-  // 실서버: 행위자 이름 → 로그인 ID (불러온 기록에서 모아 둔다)
   const [actors, setActors] = useState<Record<string, string>>({})
   const [exportErr, setExportErr] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -68,12 +72,10 @@ export function AuditPage() {
   const rows = res.data?.logs ?? []
   const totalPages = res.data?.totalPages ?? 1
 
-  // 새로 본 행위자를 거르기 목록에 더한다 (렌더 중 파생 상태)
   const fresh = rows.filter((l) => l.loginId && !(l.actor in actors))
   if (fresh.length > 0) setActors({ ...actors, ...Object.fromEntries(fresh.map((l) => [l.actor, l.loginId!])) })
 
   const actorOptions = isLive() ? uniq([...Object.keys(actors), ...(actor ? [actor] : [])]) : uniq(auditLogs.map((l) => l.actor))
-  // 거르기가 바뀌면 첫 페이지로
   const change = (set: (v: string) => void) => (v: string) => {
     set(v)
     setPage(1)

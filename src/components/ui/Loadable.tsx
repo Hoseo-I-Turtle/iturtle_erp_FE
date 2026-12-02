@@ -3,7 +3,8 @@ import { RefreshCw, TriangleAlert } from 'lucide-react'
 import type { Resource } from '../../api/useResource'
 import s from './ui.module.css'
 
-/** 불러오는 중 · 오류를 대신 보여 주고, 데이터가 있으면 children 을 그린다 */
+// @gaeul2854
+/** 리소스를 불러오는 중 · 오류면 그 안내를 보여 주고, 데이터가 있으면 children 을 그린다. */
 export function Loadable<T>({ resource, children, label }: { resource: Resource<T>; children: (data: T) => ReactNode; label?: string }) {
   if (resource.error)
     return (

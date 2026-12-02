@@ -16,12 +16,13 @@ import {
 } from '../../../api/documents'
 import s from './ProjectFilesPage.module.css'
 
-/** 경로("상위 / 하위")의 깊이 — 들여쓰기 */
+// @jemin6372
+/** "상위 / 하위" 경로의 깊이를 세어 폴더 들여쓰기 단계로 쓴다. */
 const depth = (path: string) => path.split(' / ').length - 1
 
 /**
- * 프로젝트 "자료" 탭: 그 프로젝트에 연결한 자료와 프로젝트 폴더 (D-1 projectKey · D-9 ~ D-12).
- * 올리기는 머리의 "자료 올리기"(프로젝트가 고정된 올리기 모달).
+ * 프로젝트 "자료" 탭으로, 그 프로젝트에 연결한 자료와 프로젝트 폴더를 보여 준다.
+ * 올리기는 머리의 "자료 올리기"가 프로젝트를 고정한 올리기 모달로 한다.
  */
 export function ProjectFilesPage() {
   const { key } = useParams()

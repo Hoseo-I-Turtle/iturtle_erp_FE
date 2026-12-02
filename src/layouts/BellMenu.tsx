@@ -5,7 +5,8 @@ import { IconButton } from '../components/ui'
 import { notificationStore, useNotifications } from '../lib/notificationStore'
 import s from './layout.module.css'
 
-/** 헤더 종: 안 읽은 알림 미리보기 (실서버면 1분마다 안 읽은 수를 확인) */
+// @gaeul2854
+/** 머리의 종 버튼과 안 읽은 알림 미리 보기를 그린다. 실서버면 1분마다 안 읽은 수를 확인한다. */
 export function BellMenu() {
   const navigate = useNavigate()
   const { items, unreadCount } = useNotifications()

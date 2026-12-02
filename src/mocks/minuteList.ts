@@ -1,42 +1,34 @@
-// 회의록 목록 · 나에게 온 할 일 목업 — Penpot `Screen · 회의록 목록`
+// @jemin6372 @gaeul2854
+/** 회의록 목록 한 줄. */
 export type MinuteRow = {
   minuteId: number
   title: string
   month: number
   day: number
   weekday: string
-  /** '14:00–15:00' */
   time: string
-  /** 장소 또는 '온라인' */
   place: string
-  /** 참석한 사람 (앞에서 몇 명) */
   attendees: string[]
   attendeeCount: number
   actionTotal: number
   actionDone: number
-  /** 작업으로 만든 할 일 수 */
   converted: number
   author: string
-  /** '수정 방금 전' */
   edited: string
-  /** 내 임시 저장 */
   draft: boolean
-  /** 게시한 지 하루 안 */
   isNew: boolean
 }
 
+/** 나에게 온 회의록 할 일 한 건. */
 export type MyMinuteAction = {
   actionId: number
   minuteId: number
   content: string
   minuteTitle: string
-  /** '~11/21' */
   due: string
   overdue: boolean
-  /** 연구실 회의 할 일 (체크로 관리) */
   lab: boolean
   projectKey: string | null
-  /** 작업으로 만들었으면 그 작업 키 */
   taskKey: string | null
 }
 

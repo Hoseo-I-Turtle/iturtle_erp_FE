@@ -18,17 +18,16 @@ const TABS: { to: string; label: string; icon: LucideIcon; action?: string }[] =
   { to: 'cloudflare', label: 'Cloudflare', icon: Cloud },
 ]
 
+// @jemin6372 @gaeul2854
 /**
- * 관리 화면 공통: 제목 + 탭. 탭은 내 역할(GET /members/me 의 roles)로 볼 수 있는 것만 (admin.ts 의 canSeeAdminTab).
- * 목업이면 모두 보여 준다. 볼 수 있는 탭이 없으면 홈으로, 볼 수 없는 탭 주소로 오면 볼 수 있는 첫 탭으로 보낸다.
- * 실제 권한 검사는 서버가 한다 (화면은 메뉴만 감춘다).
+ * 관리 화면 공통 틀(제목 + 탭). 탭은 내 역할로 볼 수 있는 것만 보이고(목업은 모두), 볼 탭이 없으면 홈으로,
+ * 볼 수 없는 탭 주소면 볼 수 있는 첫 탭으로 보낸다. 실제 권한 검사는 서버가 한다.
  */
 export function AdminLayout() {
   const { pathname } = useLocation()
   const me = useMe()
   const sub = pathname.split('/')[2]
 
-  // 내 역할을 아직 모르면 탭을 그리지 않는다 (불러오지 못했으면 오류 문구)
   if (me.data === undefined) {
     return (
       <>
@@ -63,7 +62,6 @@ export function AdminLayout() {
           </NavLink>
         ))}
       </nav>
-      {/* 관리 화면 묶음: 휴대폰 폭에서 넓은 표가 카드 안에서 옆으로 밀리게 한다 (layout.module.css 의 adminBody) */}
       <div className={s.adminBody}>
         <Outlet />
       </div>

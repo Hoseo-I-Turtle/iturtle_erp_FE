@@ -7,6 +7,11 @@ import { StateBadge } from './StateBadge'
 import a from './admin.module.css'
 import s from './GithubPage.module.css'
 
+// @jemin6372 @gaeul2854
+/**
+ * 관리 › GitHub 화면이다. GitHub 연동 현황을 불러와 다 받으면 본문을 그린다.
+ * 라우터(App)가 관리 메뉴에 둔다.
+ */
 export function GithubPage() {
   const res = useGithubAdmin()
   return (
@@ -16,6 +21,7 @@ export function GithubPage() {
   )
 }
 
+/** 계정 연결 · 조직 구성원 · 웹훅 수신 통계와 정리가 필요한 계정 목록을 보여 주고, 연결 알림 보내기와 계정 정리를 처리한다. */
 function GithubView({ data }: { data: GithubAdminData }) {
   const [notified, setNotified] = useState<number[]>([])
   const [cleanup, setCleanup] = useState(data.cleanup)
@@ -41,7 +47,6 @@ function GithubView({ data }: { data: GithubAdminData }) {
     }
   }
 
-  // 조직에서 빼기 · 제거 다시 시도: 작업만 만들고(202) 결과는 다음 조회에 보인다
   const remove = async (c: CleanupItem) => {
     setErr('')
     setRetrying(c.login)

@@ -5,22 +5,27 @@ import type { BoardTask, TaskFields } from '../../api/projects'
 import type { MemberOption, TaskFormOptions } from '../../api/tasks'
 import s from './TaskDetailPage.module.css'
 
+// @jemin6372 @jbkim4040
+/** TaskFieldsPanel 이 받는 작업 · 상태 · 속성 값과 고르기 후보(없으면 읽기만), 바뀐 값 콜백을 묶는다. */
 type Props = {
   task: BoardTask
   status: TaskStatus
   cancelled: boolean
   fields: TaskFields
-  /** 고칠 수 있으면 후보 (없으면 읽기만) */
   options: TaskFormOptions | null
   onChange: (next: Partial<TaskFields>) => void
 }
 
 const PRIORITIES = Object.keys(PRIORITY_NAME) as TaskPriority[]
-/** 담당자 고르기의 흐린 글자: 맡은 일 태그, 없으면 프로젝트 관리자 표시 */
+/** 담당자 고르기에 흐리게 붙일 글을 돌려준다. 맡은 일 태그, 없으면 프로젝트 관리자 표시이다. */
 const memberMeta = (m: MemberOption) => (m.tags.length > 0 ? m.tags.join(', ') : m.role === 'MANAGER' ? '관리자' : undefined)
+/** ISO 날짜를 "M/D" 글로 바꾼다. 빈 값이면 빈 글이다. */
 const md = (iso: string) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '')
 
-/** 작업 상세 오른쪽 속성 칸. 고칠 수 있으면 바로 고친다 (ERP-12, T-4) */
+/**
+ * 작업 상세 오른쪽 속성 칸(담당자 · 우선순위 · 기간 · 마일스톤 · 라벨 등)을 그린다.
+ * 고칠 수 있으면 바로 고쳐 onChange 로 넘긴다(ERP-12, T-4). 작업 상세 화면이 쓴다.
+ */
 export function TaskFieldsPanel({ task, status, cancelled, fields, options, onChange }: Props) {
   const o = options
   const nameOf = (id: number | null) => (id === null ? null : (o?.members.find((m) => m.id === id)?.name ?? task.assignee))
@@ -143,7 +148,7 @@ export function TaskFieldsPanel({ task, status, cancelled, fields, options, onCh
   )
 }
 
-/** 속성 칸의 고르기 (테마 드롭다운) */
+/** 속성 칸의 값을 테마 드롭다운으로 고르게 한다. */
 function PropSelect<T>({ label, value, options, onChange }: { label: string; value: T; options: DropdownOption<T>[]; onChange: (v: T) => void }) {
   return (
     <Dropdown
@@ -163,6 +168,7 @@ function PropSelect<T>({ label, value, options, onChange }: { label: string; val
   )
 }
 
+/** 사람 아바타와 이름을 한 줄로 그린다. */
 function Person({ name, photo }: { name: string; photo?: string | null }) {
   return (
     <span className={s.person}>

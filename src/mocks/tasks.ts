@@ -1,6 +1,9 @@
-// 작업 목업 — 필드 이름은 docs/api/31-task.md 를 따른다
+// @jemin6372 @gaeul2854
+/** 작업 상태(화면용). */
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE'
+/** 작업 우선순위. */
 export type TaskPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+/** 작업 종류 기본 코드. */
 export type TaskType = 'TASK' | 'BUG' | 'RESEARCH'
 
 export const STATUS_NAME: Record<TaskStatus, string> = {
@@ -17,6 +20,7 @@ export const PRIORITY_NAME: Record<TaskPriority, string> = {
 }
 export const TYPE_NAME: Record<TaskType, string> = { TASK: '작업', BUG: '버그', RESEARCH: '조사' }
 
+/** 작업 목업 한 건(필드 이름은 작업 API 를 따른다). */
 export type Task = {
   taskKey: string
   title: string
@@ -25,9 +29,8 @@ export type Task = {
   priority: TaskPriority
   labels: string[]
   milestone: string | null
-  /** 시작일 'M/D' (없으면 null) */
   startOn?: string | null
-  dueOn: string | null // 'M/D'
+  dueOn: string | null
   dueState?: 'overdue' | 'soon'
   checklist: { done: number; total: number } | null
   commentCount: number
@@ -35,6 +38,7 @@ export type Task = {
   requester: string
 }
 
+/** 빈 칸을 기본값으로 채운 목업 작업을 만든다. */
 const t = (x: Partial<Task> & Pick<Task, 'taskKey' | 'title' | 'status'>): Task => ({
   type: 'TASK',
   priority: 'NORMAL',
@@ -66,9 +70,9 @@ export const tasks: Task[] = [
   t({ taskKey: 'DEFME-38', title: 'Vault 역할 세 단계로 나누기', status: 'DONE', labels: ['vault'], milestone: 'v1.1 — SSO 5단계', assignee: '박지훈' }),
 ]
 
+/** 키로 목업 작업을 찾는다(없으면 DEFME-44). */
 export const findTask = (key?: string) => tasks.find((x) => x.taskKey === key) ?? tasks.find((x) => x.taskKey === 'DEFME-44')!
 
-/** 작업 상세 목업 (어느 작업이든 같은 상세 내용을 붙여 보여 준다) */
 export const taskDetailExtra = {
   description:
     'Penpot 2.x 는 id_token_hint 없이 client_id · logout_hint 만 보내므로, 이 경우의 로그아웃 6가지를 테스트로 고정한다.\n기존 ID 토큰 로그아웃 동작은 그대로여야 한다.',

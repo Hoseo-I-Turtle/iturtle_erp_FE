@@ -18,9 +18,10 @@ const STATE: Record<ProjectWeekRow['state'], { label: string; tone: 'brand' | 't
   MISSING: { label: '미제출', tone: 'muted' },
 }
 
+// @jemin6372
 /**
- * 프로젝트의 주간 보고 (WR-8, 2026-11-20): 그 주 참여자의 제출 상태와 각자 쓴 이 프로젝트 칸.
- * 프로젝트 관리자 · report-review 는 칸에 코멘트를 단다 (확인은 주간 보고 화면에서 report-review 만).
+ * 프로젝트의 주간 보고 화면이다. 고른 주의 참여자 제출 상태와 각자 쓴 이 프로젝트 칸을 보여 준다.
+ * 프로젝트 관리자 · report-review 는 칸에 코멘트를 단다.
  */
 export function ProjectReportsPage() {
   const { key } = useParams()
@@ -31,7 +32,6 @@ export function ProjectReportsPage() {
   const data = useProjectWeek(key, week.weekStartOn)
   const project = useProjectHeader(key).data
   const me = useMe().data
-  // 목업(roles null)은 따지지 않는다. 서버가 다시 확인한다 (WeeklyReportCommentPolicy)
   const canComment = me?.roles == null || me.roles.includes('report-review') || project?.myRole === 'MANAGER'
 
   return (

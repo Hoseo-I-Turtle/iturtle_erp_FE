@@ -1,30 +1,20 @@
-// 우주 테마: 만지면 반응하는 오브젝트 (은하 · 성운은 ThemeObjects 가 CSS 로 돌린다)
-//   지구       : 마우스가 닿으면 흔들리고, 누르면 한 바퀴 돈다
-//   위성       : 끌어서 던질 수 있다. 놓으면 제자리를 축으로 빙 돌며 돌아온다 · 가만히 있을 때는 둥실 뜬다
-//   로켓       : 누르면 부르르 떨다 연기를 뿜으며 날아가고, 잠시 뒤 위에서 내려와 다시 앉는다
-//   혜성       : 누르면 꼬리 반대쪽으로 쏜살같이 날아갔다가 잠시 뒤 다시 나타난다
-//   망원경     : 마우스가 닿으면 살짝 기울고, 누르면 하늘에 별똥별이 쏟아진다
-//   잠든 거북이 : 숨 쉬듯 오르내리고, 마우스가 닿으면 움찔 깨며 z 가 떠오른다
-//   인사 거북이 : 마우스가 닿으면 손을 흔든다
-//   반짝이     : 마우스가 닿으면 반짝 커지고, 누르면 불꽃이 튄다
-// 테마 층은 눌리지 않으므로 창에 단 듣개로 마우스 자리를 직접 본다(fx.ts 의 hitImage).
-// 화면의 버튼 · 카드가 덮고 있는 자리에서는 반응하지 않는다. 페이지 클릭을 막는 것은 위성을 집을 때(pointerdown)뿐이다.
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { emitFx, hitImage, tick, trackPointer } from './fx'
 import s from './ThemeObjects.module.css'
 
+// @jbkim4040
+/** 만지면 반응하는 우주 테마 오브젝트 종류. */
 export type PlayKind = 'earth' | 'satellite' | 'rocket' | 'comet' | 'telescope' | 'turtleSleep' | 'turtleHello' | 'sparkles'
 
-/** 가만히 있을 때 도는 CSS 움직임 */
 const IDLE: Partial<Record<PlayKind, string>> = { satellite: s.idleFloat, turtleSleep: s.idleBreathe }
-/** 흔들 때 축: 그림 안의 자리 */
 const ORIGIN: Partial<Record<PlayKind, string>> = { turtleHello: '50% 92%', telescope: '50% 96%', turtleSleep: '50% 100%' }
 
-const HOVER_GAP_MS = 50 // 마우스가 닿았는지 이 간격으로만 본다
-const DRAG_START_PX = 5 // 이만큼 움직여야 끌기로 본다 (덜 움직이면 누른 것)
+const HOVER_GAP_MS = 50
+const DRAG_START_PX = 5
 
-/** 그림을 떼어 화면 맨 위(고정 층)에 띄운 복사본. 카드 · 머리글의 잘림(overflow) 밖으로 날아갈 수 있게 */
+/** 그림을 떼어 화면 맨 위 고정 층에 띄운 복사본과 원래 자리. 카드의 잘림 밖으로 날아갈 수 있게 한다. */
 type Flyer = { el: HTMLImageElement; home: DOMRect }
+/** 그림을 숨기고 같은 자리에 고정 층 복사본을 띄운다. */
 function liftOff(img: HTMLImageElement): Flyer {
   const r = img.getBoundingClientRect()
   const cs = getComputedStyle(img)
@@ -38,7 +28,7 @@ function liftOff(img: HTMLImageElement): Flyer {
     width: `${r.width}px`,
     height: `${r.height}px`,
     margin: '0',
-    zIndex: '59', // 마우스 효과 캔버스(60) 바로 아래
+    zIndex: '59',
     pointerEvents: 'none',
     filter: cs.filter,
     willChange: 'transform',
@@ -48,16 +38,21 @@ function liftOff(img: HTMLImageElement): Flyer {
   img.style.visibility = 'hidden'
   return { el, home: r }
 }
-/** 복사본을 (dx, dy) 만큼 옮겨 그린다. 그동안 화면이 스크롤되면 원래 자리를 따라간다 */
+/** 복사본을 원래 자리에서 (dx, dy) 만큼 옮겨 그린다. 그동안 화면이 스크롤되면 원래 자리를 따라간다. */
 function place(f: Flyer, img: HTMLImageElement, dx: number, dy: number, extra = '') {
   const r = img.getBoundingClientRect()
   f.el.style.transform = `translate(${(dx + r.left - f.home.left).toFixed(1)}px, ${(dy + r.top - f.home.top).toFixed(1)}px) ${extra}`
 }
+/** 복사본을 지우고 원래 그림을 다시 보인다. */
 function land(f: Flyer | null, img: HTMLImageElement | null) {
   f?.el.remove()
   if (img) img.style.visibility = ''
 }
 
+/**
+ * 만지면 반응하는 우주 테마 오브젝트 그림(지구 · 위성 · 로켓 · 혜성 · 망원경 · 거북이 · 반짝이)을 그린다. ThemeObjects 가 쓴다.
+ * 테마 층은 눌리지 않아 창에 단 듣개로 마우스 자리를 직접 보고, 버튼 · 카드가 덮은 자리에서는 반응하지 않는다.
+ */
 export function Playful({ src, kind, className, style }: { src: string; kind: PlayKind; className: string; style: CSSProperties }) {
   const ref = useRef<HTMLImageElement>(null)
 
@@ -66,7 +61,6 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
     if (!img) return
     const untrack = trackPointer()
     let anim: Animation | null = null
-    /** 그림을 잠깐 움직인다 (이미 움직이는 중이면 force 일 때만 새로) */
     const play = (kf: Keyframe[], ms: number, opt: { force?: boolean; easing?: string; add?: boolean } = {}) => {
       if (!opt.force && anim?.playState === 'running') return
       anim?.cancel()
@@ -82,7 +76,6 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
     let timer = 0
     const busy = () => flyer !== null || timer !== 0
 
-    /* ----- 마우스가 닿았을 때 ----- */
     const enter = () => {
       if (busy()) return
       if (kind === 'earth') play([{ transform: 'rotate(0)' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(5deg)' }, { transform: 'rotate(-2deg)' }, { transform: 'rotate(0)' }], 1300)
@@ -99,7 +92,6 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
       else if (kind === 'rocket') play([0, -2, 2, -2, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })), 400)
     }
 
-    /* ----- 눌렀을 때 ----- */
     const tap = (x: number, y: number) => {
       if (kind === 'earth') {
         play([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], 2200, { force: true, easing: 'cubic-bezier(.2,.75,.25,1)' })
@@ -117,15 +109,14 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
         emitFx({ kind: 'sparks', x: p.x, y: p.y, n: 22 })
       } else if (kind === 'telescope') {
         play([{ transform: 'translate(0,0)' }, { transform: 'translate(-3px,3px)' }, { transform: 'translate(0,0)' }], 300, { force: true })
-        const p = at(0.82, 0.12) // 렌즈
+        const p = at(0.82, 0.12)
         emitFx({ kind: 'sparks', x: p.x, y: p.y, n: 8 })
         emitFx({ kind: 'meteors', x: p.x, y: p.y, n: 6 })
       } else if (kind === 'rocket') launch()
       else if (kind === 'comet') streak()
     }
 
-    /* ----- 로켓: 떨다가 날아가고, 잠시 뒤 내려와 앉는다 ----- */
-    const ROCKET_DIR = { x: 0.32, y: -0.95 } // 그림 속 로켓 머리 쪽
+    const ROCKET_DIR = { x: 0.32, y: -0.95 }
     const launch = () => {
       if (busy()) return
       play([0, -3, 3, -3, 3, -2, 2, 0].map((x) => ({ transform: `translate(${x}px, ${Math.abs(x) * 0.3}px)` })), 450, { force: true })
@@ -165,7 +156,7 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
       let puffT = 0
       stopFly = tick((dt) => {
         t = Math.min(T, t + dt)
-        const k = 1 - Math.pow(1 - t / T, 3) // 점점 느려지며 내려앉는다
+        const k = 1 - Math.pow(1 - t / T, 3)
         place(f, img, 0, from * (1 - k))
         puffT += dt
         if (puffT > 0.06 && t < T * 0.95) {
@@ -182,8 +173,7 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
       })
     }
 
-    /* ----- 혜성: 머리 쪽으로 쏜살같이 날아가 사라졌다 다시 나타난다 ----- */
-    const COMET_DIR = { x: -0.85, y: 0.53 } // 꼬리 → 머리
+    const COMET_DIR = { x: -0.85, y: 0.53 }
     const streak = () => {
       if (busy()) return
       anim?.cancel()
@@ -211,16 +201,14 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
       })
     }
 
-    /* ----- 위성: 끌어 던지면 제자리를 축으로 돌며 돌아온다 ----- */
     let drag: { sx: number; sy: number; moved: boolean; dx: number; dy: number; vx: number; vy: number; at: number } | null = null
     const orbitHome = (f: Flyer, ox: number, oy: number, vx0: number, vy0: number) => {
       let x = ox
       let y = oy
-      // 던진 힘 + 제자리를 축으로 도는 옆 방향 속도 (곧장 오지 않고 빙 돌아온다)
       let vx = vx0 * 0.6 - oy * 1.4
       let vy = vy0 * 0.6 + ox * 1.4
-      const K = 8 // 제자리로 끌어당기는 힘
-      const C = 2.4 // 감쇠 (4~5초 안에 돌아온다)
+      const K = 8
+      const C = 2.4
       stopFly = tick((dt) => {
         vx += (-K * x - C * vx) * dt
         vy += (-K * y - C * vy) * dt
@@ -269,10 +257,10 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
     }
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || (busy() && kind !== 'satellite')) return
-      if (kind === 'satellite' && flyer) return // 돌아오는 중
+      if (kind === 'satellite' && flyer) return
       if (!hitImage(img, e.clientX, e.clientY, true)) return
       if (kind === 'satellite') {
-        e.preventDefault() // 끄는 동안 글자가 선택되지 않게
+        e.preventDefault()
         drag = { sx: e.clientX, sy: e.clientY, moved: false, dx: 0, dy: 0, vx: 0, vy: 0, at: performance.now() }
         return
       }
@@ -287,7 +275,6 @@ export function Playful({ src, kind, className, style }: { src: string; kind: Pl
         emitFx({ kind: 'sparks', x: e.clientX, y: e.clientY, n: 8 })
         return
       }
-      // 오래 멈췄다 놓으면 던진 힘이 없다
       const still = performance.now() - d.at > 120
       orbitHome(flyer, d.dx, d.dy, still ? 0 : d.vx, still ? 0 : d.vy)
     }

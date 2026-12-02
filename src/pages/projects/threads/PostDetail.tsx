@@ -8,6 +8,8 @@ import type { ThreadPostView } from '../../../api/content'
 import { DocumentCards, MentionCards, ThreadQuote } from './ThreadCards'
 import s from '../ThreadPage.module.css'
 
+// @jemin6372
+/** 글 상세가 받는 고른 글 · 답글 · 답글 입력값과 고정 · 자료 바꾸기 · 고치기 · 지우기 동작이다. */
 type Props = {
   selected: ThreadPostView | undefined
   replies: ThreadPostView['replies']
@@ -17,18 +19,18 @@ type Props = {
   onReplyChange: (v: string) => void
   onSendReply: () => void
   onTogglePin: (p: ThreadPostView) => void
-  /** 연결한 자료 바꾸기 (ERP-23) — 고칠 수 있는 글에서만 */
   onEditDocuments?: (post: ThreadPostView) => void
-  /** 제목 · 본문 고치기 · 지우기 (ERP-33) */
   onEdit: (post: ThreadPostView) => void
   onDelete: (post: ThreadPostView) => void
 }
 
-/** 고른 글: 본문 · 첨부 · 답글 · 답글 쓰기 */
+/**
+ * 고른 글의 본문 · 첨부 자료 · 답글을 보여 주고 답글 쓰기 · 고정 · 고치기 · 지우기를 하게 한다.
+ * 스레드 화면이 쓴다.
+ */
 export function PostDetail({ selected, replies, projectKey, error, reply, onReplyChange, onSendReply, onTogglePin, onEditDocuments, onEdit, onDelete }: Props) {
   const [menu, setMenu] = useState(false)
   const { ref: mentionRef, detect: detectMention, onKeyDown: mentionKeyDown, popup: mentionPopup, close: closeMention } = useAtMention<HTMLInputElement>(reply, onReplyChange, 'above')
-  // 언급한 스레드는 본문의 링크 자리에 인용 카드로 (ERP-32). 본문에서 못 찾은 것만 아래에 모은다
   const mentions = useMemo(() => selected?.mentions ?? [], [selected])
   const embeds = useMemo(() => {
     const map = new Map<string, ReactNode>()
@@ -37,7 +39,6 @@ export function PostDetail({ selected, replies, projectKey, error, reply, onRepl
   }, [mentions])
   const inBody = useMemo(() => threadKeysIn(selected?.body ?? ''), [selected])
   const leftover = mentions.filter((m) => !inBody.has(threadKey(m.projectKey, m.threadId)))
-  // 목업 글에는 권한 칸이 없을 수 있다 — 그때는 된다고 본다
   const canEdit = selected?.canEdit ?? false
   const canDelete = selected?.canDelete ?? canEdit
   const canPin = selected?.canPin ?? true
@@ -162,7 +163,6 @@ export function PostDetail({ selected, replies, projectKey, error, reply, onRepl
               placeholder="답글 쓰기 · @ 로 사람 언급, Markdown 지원"
             />
             {mentionPopup}
-            {/* TODO: 답글 첨부 (uploadFile → attachmentFileIds) */}
             <Paperclip size={18} className={s.clip} />
             <Button onClick={onSendReply} className={s.small}>
               올리기

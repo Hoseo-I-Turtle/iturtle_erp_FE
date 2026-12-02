@@ -1,10 +1,3 @@
-// 스레드 · 회의록 · 주간 보고 · 자료실 API
-// - 스레드: docs/api/31-task.md H-1 ~ H-5, 답글은 60-common.md 댓글 (targetType=PROJECT_THREAD)
-// - 회의록 · 주간 보고: docs/api/32-minute-report.md MM-1 ~ MM-8, WR-1 ~ WR-7
-// - 자료실 · 파일: docs/api/40-document-file.md D-1, D-8, F-1, F-2
-// 백엔드 기준: project 모듈 ThreadController · MinuteController · WeeklyReportController,
-// comment 모듈 CommentController, document 모듈 DocumentController, file 모듈 FileController 와 각 dto.
-// 응답을 화면이 쓰는 mocks/* 의 모양으로 바꾼다.
 import { api, ApiError } from './client'
 import { ago, fetchAllPages, type MemberRef, type PageResponse, type TaskRef } from './types'
 import { useResource } from './useResource'
@@ -25,41 +18,43 @@ import {
   type DocumentSummary,
 } from '../mocks/documents'
 
-/* ---------- 공통 ---------- */
-
+// @jemin6372 @gaeul2854
+/** 서버가 돌려주는 파일 참조(첨부 · 업로드 결과). */
 export type FileRef = { publicId: string; name: string; size: number; contentType: string; extension?: string }
 
-/** 저장 실패 때 화면에 보여 줄 짧은 문구 */
+/** 저장 실패 때 화면에 보여 줄 짧은 문구를 고른다. ApiError 면 서버 메시지를 쓴다. */
 export const errorText = (e: unknown, fallback = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.') =>
   e instanceof ApiError ? e.message : fallback
 
+/** 지금 실서버 모드인지 알려 준다. */
 const isLive = () => getDataMode() === 'live'
 
-/** 파일 내려받기 주소 (F-4). 세션 쿠키로 권한을 확인하고 서명 주소로 보내 준다 */
+/** 파일 내려받기 주소(F-4)를 만든다. 서버가 세션 쿠키로 권한을 확인하고 서명 주소로 보내 준다. */
 export const fileUrl = (publicId: string) => `${getApiBase().replace(/\/$/, '')}/files/${publicId}/download`
 
+/** 바이트 수를 B · KB · MB 문구로 바꾼다. */
 const humanSize = (n: number) =>
   n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : n >= 1024 ? `${Math.round(n / 1024)}KB` : `${n}B`
 
+/** 작업 상태 코드를 화면 이름으로 바꾼다(취소 포함). */
 const taskStatusName = (st: string) => STATUS_NAME[st as TaskStatus] ?? (st === 'CANCELLED' ? '취소' : st)
 
 const KST_MS = 9 * 60 * 60 * 1000
 const WEEKDAY = '일월화수목금토'
+/** 숫자를 두 자리로 채운다. */
 const pad = (n: number) => String(n).padStart(2, '0')
-/** ISO 시각을 KST 로 옮긴 Date (UTC getter 로 읽는다) */
+/** ISO 시각을 KST 로 옮긴 Date 를 만든다(UTC getter 로 읽는다). */
 const kst = (iso: string) => new Date(new Date(iso).getTime() + KST_MS)
+/** KST Date 를 MM/DD 로 바꾼다. */
 const md = (d: Date) => `${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())}`
+/** KST Date 를 HH:mm 으로 바꾼다. */
 const hm = (d: Date) => `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
-/** '2026-11-21' → '11/21' */
+/** 'YYYY-MM-DD' 날짜를 'MM/DD' 로 바꾼다(없으면 빈 문자열). */
 const mdOf = (date: string | null | undefined) => (date ? `${date.slice(5, 7)}/${date.slice(8, 10)}` : '')
 
-/* ---------- 댓글 (60-common.md CM-1, CM-2) ---------- */
-
+/** 공통 댓글을 다는 대상 종류. */
 type CommentTarget = 'PROJECT_THREAD' | 'WEEKLY_REPORT'
-/**
- * comment 모듈 CommentResponse. @JsonInclude(NON_NULL) 이라 비어 있는 필드(parentId · replies · mentions …)는 빠져 온다.
- * 작성자가 없어진 경우 author 는 memberId 만 있다.
- */
+/** comment 모듈 CommentResponse. 비어 있는 필드(parentId · replies 등)는 빠져 오고, 작성자가 없어지면 author 는 memberId 만 있다. */
 type Comment = {
   commentId: number
   parentId?: number
@@ -73,10 +68,12 @@ type Comment = {
   replies?: Comment[]
 }
 
+/** 대상에 달린 댓글 첫 100개를 불러온다(CM-1). */
 function listComments(targetType: CommentTarget, targetId: number) {
   return api<PageResponse<Comment>>('/comments', { query: { targetType, targetId, size: 100 } })
 }
 
+/** 대상에 댓글이나 답글을 단다(CM-2). */
 function postComment(targetType: CommentTarget, targetId: number, body: string, parentId?: number) {
   return api<Comment>('/comments', {
     method: 'POST',
@@ -84,9 +81,7 @@ function postComment(targetType: CommentTarget, targetId: number, body: string, 
   })
 }
 
-/* ---------- 파일 올리기 (40-document-file.md F-1, F-2) ---------- */
-
-/** FileUploadStartResponse */
+/** 파일 올리기 시작 응답(FileUploadStartResponse): 한 번에 올릴 주소나 조각별 주소를 준다. */
 type UploadStart = {
   publicId: string
   mode: 'SINGLE' | 'MULTIPART'
@@ -96,8 +91,8 @@ type UploadStart = {
 }
 
 /**
- * 파일을 Garage 로 직접 올리고 FileRef 를 돌려준다. 글의 attachmentFileIds 에 publicId 를 넣으면 붙는다.
- * TODO: 스레드 글쓰기 · 답글에 파일 고르는 칸이 아직 없어 화면에서는 부르지 않는다.
+ * 파일을 Garage 로 직접(한 번에 또는 조각으로) 올리고 완료 처리한 FileRef 를 돌려준다.
+ * 글의 attachmentFileIds 에 publicId 를 넣으면 붙지만, 아직 화면에서는 부르지 않는다.
  */
 export async function uploadFile(file: File, purpose: 'ATTACHMENT' | 'INLINE_IMAGE' = 'ATTACHMENT') {
   const start = await api<UploadStart>('/files/uploads', {
@@ -118,15 +113,10 @@ export async function uploadFile(file: File, purpose: 'ATTACHMENT' | 'INLINE_IMA
       parts.push({ partNumber: p.partNumber, etag: res.headers.get('ETag') ?? '' })
     }
   }
-  // 응답은 FileResponse (FileRef 필드 + purpose · status · attachDeadlineAt)
   return api<FileRef>(`/files/uploads/${start.publicId}/complete`, { method: 'POST', body: parts ? { parts } : {} })
 }
 
-/* ======================================================================
- * 프로젝트 스레드 (31-task.md H-1 ~ H-5)
- * ==================================================================== */
-
-/** ThreadItemResponse */
+/** 스레드 글 한 건(ThreadItemResponse): 고정 · 연결한 자료(ERP-18) · 링크한 스레드(ERP-20) · 권한을 담는다. */
 export type ThreadItem = {
   threadId: number
   title: string | null
@@ -139,7 +129,6 @@ export type ThreadItem = {
   replyCount: number
   lastActivityAt: string
   attachments: FileRef[]
-  /** 연결한 자료실 자료 (ERP-18) */
   documents?: {
     documentId: number
     available: boolean
@@ -148,7 +137,6 @@ export type ThreadItem = {
     visibility: 'LAB' | 'PROJECT_MEMBERS' | 'PRIVATE' | null
     author: MemberRef | null
   }[]
-  /** 본문에 링크한 다른 스레드 (ERP-20) */
   mentions?: {
     projectKey: string
     threadId: number
@@ -161,29 +149,30 @@ export type ThreadItem = {
   convertedTask: TaskRef | null
   permissions: { canEdit: boolean; canDelete: boolean; canPin: boolean }
 }
-/** ThreadListResponse — page 에는 고정 안 된 글만 (최근 활동 순) */
+/** 스레드 목록 응답(ThreadListResponse). page 에는 고정 안 된 글만 최근 활동 순으로 온다. */
 type ThreadListResponse = {
   pinned: ThreadItem[]
   pinnedLimit: number
   page: PageResponse<ThreadItem>
   totalCount: number
-  /** since 를 줬을 때만 */
   deletedThreadIds: number[] | null
   serverTime: string
 }
 
-/** 첨부에 내려받기 주소를 더한 모양 (목업에는 주소가 없다) */
+/** 스레드 첨부에 내려받기 주소를 더한 모양(목업에는 주소가 없다). */
 export type ThreadAttachment = ThreadPost['attachments'][number] & { url?: string }
+/** 화면이 쓰는 스레드 글(첨부에 주소 포함). */
 export type ThreadPostView = Omit<ThreadPost, 'attachments'> & { attachments: ThreadAttachment[] }
+/** 스레드 답글 한 줄. */
 export type ThreadReply = ThreadPost['replies'][number]
-/** page · hasNext: 고정 안 된 글 목록을 어디까지 받았는지 (무한 스크롤) */
+/** 스레드 화면 데이터: 글 목록과 무한 스크롤로 어디까지 받았는지(page · hasNext). */
 export type ThreadBoard = { posts: ThreadPostView[]; total: number; pinnedLimit: number; meName: string; page: number; hasNext: boolean }
 
-/** 스레드 목록 한 페이지 크기 (정책 ERP-P32 의 기본값) */
 const THREAD_PAGE_SIZE = 20
 
 const MOCK_ME_NAME = '김민서'
 
+/** 서버 스레드 글을 화면용 글 모양으로 바꾼다. */
 const toThreadPost = (t: ThreadItem): ThreadPostView => ({
   postId: t.threadId,
   title: t.title,
@@ -210,14 +199,12 @@ const toThreadPost = (t: ThreadItem): ThreadPostView => ({
   canPin: t.permissions.canPin,
 })
 
-/** 스레드 화면: 고정 글 + 최근 답글 순 글 목록 */
+/** 스레드 화면의 고정 글과 최근 활동 순 첫 페이지 글, 내 이름을 불러온다. */
 export function useThreadBoard(projectKey: string) {
   return useResource<ThreadBoard>(
     ['threads', projectKey],
     () => ({ posts: threadPosts, total: THREAD_TOTAL, pinnedLimit: 10, meName: MOCK_ME_NAME, page: 0, hasNext: false }),
     async () => {
-      // 첫 페이지만. 다음 페이지는 fetchMoreThreads 가 이어 붙인다
-      // TODO: 1분마다 since=serverTime 으로 바뀐 글만 받아 합치기 (README 1.6)
       const [list, me] = await Promise.all([
         api<ThreadListResponse>(`/projects/${projectKey}/threads`, { query: { page: 0, size: THREAD_PAGE_SIZE } }),
         api<{ name: string }>('/members/me'),
@@ -235,8 +222,8 @@ export function useThreadBoard(projectKey: string) {
 }
 
 /**
- * 스레드 목록의 다음 페이지 (useLoadMore 에 넘긴다). 고정 글은 첫 페이지에서 이미 받았으므로 page 의 글만 붙인다.
- * 부르는 사이에 목록이 처음부터 다시 불려 왔으면 붙이지 않는다.
+ * 스레드 목록 다음 페이지를 받아 붙이는 갱신 함수를 돌려준다(useLoadMore 용).
+ * 그 사이 목록이 처음부터 다시 불려 왔으면 붙이지 않는다.
  */
 export const fetchMoreThreads = (projectKey: string, d: ThreadBoard) =>
   api<ThreadListResponse>(`/projects/${projectKey}/threads`, { query: { page: d.page + 1, size: THREAD_PAGE_SIZE } }).then(
@@ -253,14 +240,13 @@ export const fetchMoreThreads = (projectKey: string, d: ThreadBoard) =>
             },
   )
 
-/** 고른 글의 답글 (CM-1, 원 댓글과 그 답글을 한 줄로 펼친다) */
+/** 고른 글의 답글을 페이지 끝까지 받아 원 댓글과 답글을 한 줄로 펼친다(CM-1). */
 export function useThreadReplies(threadId: number | undefined, mockReplies: ThreadReply[]) {
   return useResource<ThreadReply[]>(
     ['thread-replies', threadId],
     () => mockReplies,
     async () => {
       if (threadId === undefined) return []
-      // 답글은 대화라 앞뒤가 이어져야 읽힌다 → 페이지를 끝까지 돌며 모두 받는다 (첫 100개에서 끊기지 않게)
       const all = await fetchAllPages((page) =>
         api<PageResponse<Comment>>('/comments', { query: { targetType: 'PROJECT_THREAD', targetId: threadId, page, size: 100 } }),
       )
@@ -269,13 +255,14 @@ export function useThreadReplies(threadId: number | undefined, mockReplies: Thre
   )
 }
 
+/** 댓글을 답글 한 줄로 바꾼다(지운 댓글은 안내 문구로). */
 const toReply = (c: Comment): ThreadReply => ({
   author: c.author.name ?? '알 수 없음',
   ago: ago(c.createdAt),
   body: c.deleted || c.body === null ? '_삭제된 댓글입니다_' : c.body,
 })
 
-/** H-2 글쓰기. documentIds: 연결할 자료실 자료 (공용 · 이 프로젝트 자료, 10개 — P139 · P140) */
+/** 스레드 글을 쓴다(H-2). documentIds 로 자료실 자료를 연결한다(10개까지). */
 export async function createThread(projectKey: string, title: string, body: string, documentIds: number[] = []) {
   const t = await api<ThreadItem>(`/projects/${projectKey}/threads`, {
     method: 'POST',
@@ -284,7 +271,7 @@ export async function createThread(projectKey: string, title: string, body: stri
   return toThreadPost(t)
 }
 
-/** H-4 제목 · 본문 고치기 (ERP-33). 빈 제목은 지운다 (null) */
+/** 스레드 글 제목 · 본문을 고친다(H-4, ERP-33). 빈 제목은 null 로 지운다. */
 export async function updateThread(projectKey: string, threadId: number, title: string, body: string) {
   const t = await api<ThreadItem>(`/projects/${projectKey}/threads/${threadId}`, {
     method: 'PATCH',
@@ -293,18 +280,19 @@ export async function updateThread(projectKey: string, threadId: number, title: 
   return toThreadPost(t)
 }
 
-/** H-6 글 지우기 (ERP-33) */
+/** 스레드 글을 지운다(H-6, ERP-33). */
 export const deleteThread = (projectKey: string, threadId: number) =>
   api<unknown>(`/projects/${projectKey}/threads/${threadId}`, { method: 'DELETE' })
 
-/** H-4 연결한 자료 바꾸기 (통째로, 빈 목록이면 모두 뺌) */
+/** 스레드 글에 연결한 자료를 통째로 바꾼다(H-4, 빈 목록이면 모두 뺀다). */
 export async function updateThreadDocuments(projectKey: string, threadId: number, documentIds: number[]) {
   const t = await api<ThreadItem>(`/projects/${projectKey}/threads/${threadId}`, { method: 'PATCH', body: { documentIds } })
   return toThreadPost(t)
 }
 
-/** 스레드에 걸 수 있는 자료 후보: 이 프로젝트 자료(공용 · 참여자만) + 공용 자료. "나만 보기" 는 뺀다 */
+/** 스레드에 걸 수 있는 자료 후보(이 프로젝트 자료 + 공용 자료, "나만 보기" 제외). */
 export type LinkableDocument = { documentId: number; title: string; categoryName: string; visibility: 'LAB' | 'PROJECT_MEMBERS'; author: string; inProject: boolean }
+/** GET /documents 응답에서 자료 고르기에 필요한 칸. */
 type DocumentPickDto = {
   documentId: number
   title: string
@@ -318,6 +306,7 @@ const MOCK_LINKABLE: LinkableDocument[] = [
   { documentId: 2, title: 'SSO 로그인 흐름도', categoryName: '개발 문서', visibility: 'LAB', author: '김민서', inProject: true },
   { documentId: 5, title: '연구실 발표 템플릿', categoryName: '양식', visibility: 'LAB', author: '박제민', inProject: false },
 ]
+/** 스레드에 걸 자료 후보를 이 프로젝트 자료와 공용 자료에서 모아 중복 없이 불러온다. 2자 이상이면 키워드로 찾는다. */
 export function useLinkableDocuments(projectKey: string, keyword: string) {
   const q = keyword.trim()
   return useResource<LinkableDocument[]>(
@@ -343,8 +332,9 @@ export function useLinkableDocuments(projectKey: string, keyword: string) {
   )
 }
 
-/** 언급할 스레드 고르기 (ERP-21): 2자 미만이면 이 프로젝트 최근 글(H-1), 2자 이상이면 검색(H-1b, 여러 프로젝트) */
+/** 언급할 스레드 글 후보 한 건. */
 export type MentionCandidate = { projectKey: string; threadId: number; title: string; author: string; ago: string }
+/** 언급할 스레드 후보를 불러온다(ERP-21): 2자 미만이면 이 프로젝트 최근 글, 2자 이상이면 여러 프로젝트에서 검색한다. */
 export function useMentionCandidates(projectKey: string, keyword: string, enabled: boolean) {
   const q = keyword.trim()
   const titleOf = (t: { title: string | null; body: string }) => t.title ?? (t.body.split('\n').find((l) => l.trim()) ?? '스레드 글').slice(0, 60)
@@ -367,10 +357,10 @@ export function useMentionCandidates(projectKey: string, keyword: string, enable
   )
 }
 
-/** 본문에 넣을 스레드 링크 (서버가 이 주소를 미리보기 카드로 바꾼다) */
+/** 본문에 넣을 스레드 링크 Markdown 을 만든다(서버가 미리보기 카드로 바꾼다). */
 export const threadLink = (c: { projectKey: string; threadId: number; title: string }) => `[${c.title.replace(/[[\]]/g, '')}](/projects/${c.projectKey}/threads/${c.threadId})`
 
-/** H-4 상단 고정 · 해제. 제목 없는 글을 고정할 때는 title 을 함께 보낸다 */
+/** 스레드 글을 상단에 고정하거나 해제한다(H-4). 제목 없는 글을 고정할 때는 title 을 함께 보낸다. */
 export async function pinThread(projectKey: string, threadId: number, pinned: boolean, title?: string) {
   const t = await api<ThreadItem>(`/projects/${projectKey}/threads/${threadId}`, {
     method: 'PATCH',
@@ -379,7 +369,7 @@ export async function pinThread(projectKey: string, threadId: number, pinned: bo
   return toThreadPost(t)
 }
 
-/** H-5 고정 글 순서 한 번에 저장 */
+/** 고정 글 순서를 한 번에 저장하고 새 고정 목록을 돌려준다(H-5). */
 export async function savePinnedOrder(projectKey: string, threadIds: number[]) {
   const res = await api<{ pinned: ThreadItem[] }>(`/projects/${projectKey}/threads/pinned-order`, {
     method: 'PUT',
@@ -388,15 +378,12 @@ export async function savePinnedOrder(projectKey: string, threadIds: number[]) {
   return res.pinned.map(toThreadPost)
 }
 
-/** 스레드 답글 쓰기 (CM-2, 원 댓글로 붙인다) */
+/** 스레드에 원 댓글로 답글을 단다(CM-2). */
 export async function replyToThread(threadId: number, body: string) {
   return toReply(await postComment('PROJECT_THREAD', threadId, body))
 }
 
-/* ======================================================================
- * 회의록 (32-minute-report.md MM-1, MM-3, MM-4, MM-6, MM-8)
- * ==================================================================== */
-
+/** 회의록 할 일 한 건(서버 응답). */
 type MinuteAction = {
   actionId: number
   content: string
@@ -406,7 +393,7 @@ type MinuteAction = {
   task: TaskRef | null
   displayOrder: number
 }
-/** MinuteDetailResponse */
+/** 회의록 상세 응답(MinuteDetailResponse). */
 type MinuteDetail = {
   minuteId: number
   project: { projectKey: string; name: string } | null
@@ -430,7 +417,7 @@ type MinuteDetail = {
   updatedAt: string
   permissions: { edit: boolean; delete: boolean; convertActions: boolean }
 }
-/** MinuteSummaryResponse */
+/** 회의록 목록 한 줄 응답(MinuteSummaryResponse). */
 type MinuteSummary = {
   minuteId: number
   title: string
@@ -444,42 +431,48 @@ type MinuteSummary = {
   convertedTaskCount: number
   updatedAt: string
 }
+/** 회의록 수정 이력 한 건. */
 type MinuteRevision = { version: number; editor: MemberRef; summary: string | null; createdAt: string }
 
+/** 회의록 본문 칸 이름. */
 export type MinuteSection = 'agenda' | 'discussion' | 'decisions'
+/** 화면에 보일 회의록 수정 이력 한 줄. */
 export type MinuteHistoryRow = { who: string; ago: string; what: string }
+/** 동시에 고친 사람 안내(누가 · 언제). */
 export type MinuteConflict = { who: string; ago: string }
+/** 다른 회의록 링크 한 줄. */
 export type MinuteLink = { id: number; title: string; meta: string }
+/** 프로젝트 회의록 목록: 가장 최근 회의록과 나머지. */
 export type MinuteList = { latest: { id: number; title: string } | null; others: MinuteLink[] }
+/** 회의록 화면 데이터. 실서버는 409 를 받았을 때만 충돌 안내를 띄우고, raw 는 저장(PUT) 때 그대로 돌려보낼 서버 원본이다. */
 export type MinuteView = {
   minute: Minute
   history: MinuteHistoryRow[]
-  /** 목업은 처음부터 충돌 안내를 보여 준다. 실서버는 409 를 받았을 때만 */
   initialConflict: MinuteConflict | null
-  /** 저장(PUT) 때 그대로 돌려보낼 서버 원본 */
   raw: MinuteDetail | null
 }
 
-/** Markdown 목록 → 한 줄씩 (화면은 줄 단위로 보여 주고 고친다) */
+/** Markdown 목록을 글머리를 뗀 줄 배열로 바꾼다(화면은 줄 단위로 보여 주고 고친다). */
 const mdLines = (v: string | null) =>
   (v ?? '')
     .split('\n')
     .map((l) => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim())
     .filter(Boolean)
 
+/** 회의 시작 · 끝 시각을 'MM/DD(요일) HH:mm – HH:mm' 로 만든다. */
 function minuteWhen(startsAt: string, endsAt: string) {
   const s = kst(startsAt)
   const e = kst(endsAt)
   return `${md(s)}(${WEEKDAY[s.getUTCDay()]}) ${hm(s)} – ${hm(e)}`
 }
 
+/** 회의록 상세 응답을 화면용 회의록으로 바꾼다. 양식은 응답에 이름이 없어 프로젝트 카테고리 이름으로 보여 준다. */
 const toMinute = (d: MinuteDetail): Minute => ({
   minuteId: d.minuteId,
   title: d.title,
   when: minuteWhen(d.startsAt, d.endsAt),
   place: d.location ?? d.onlineUrl ?? '—',
   event: d.calendarEvent ? `공용 일정 · ${d.calendarEvent.title}` : '연결한 일정 없음',
-  // 양식 코드는 공통코드 PROJECT_CATEGORY 코드다 (MinuteFacade.validate). 응답에 이름이 없어 카테고리 이름으로 보여 준다
   template: d.templateCode ? `양식 · ${projectCategoryName(d.templateCode)}` : '양식 없음',
   attendees: d.attendees.filter((a) => a.attended).map((a) => a.member.name),
   absent: d.attendees.filter((a) => !a.attended).map((a) => a.member.name),
@@ -490,6 +483,7 @@ const toMinute = (d: MinuteDetail): Minute => ({
   version: d.version,
 })
 
+/** 회의록 할 일 응답을 화면용 할 일로 바꾼다. */
 const toTodo = (a: MinuteAction): MinuteTodo => ({
   id: a.actionId,
   text: a.content,
@@ -498,9 +492,10 @@ const toTodo = (a: MinuteAction): MinuteTodo => ({
   task: a.task ? { taskKey: a.task.taskKey, status: taskStatusName(a.task.status) } : undefined,
 })
 
+/** 회의록 수정 이력 응답을 화면 한 줄로 바꾼다. */
 const toHistory = (r: MinuteRevision): MinuteHistoryRow => ({ who: r.editor.name, ago: ago(r.createdAt), what: r.summary ?? `버전 ${r.version}` })
 
-/** 이 프로젝트의 회의록 목록 (MM-1 GET /meeting-minutes?projectKey=). 서버는 회의 시작 시각 최신순 */
+/** 이 프로젝트의 회의록 목록을 회의 시작 최신순으로 불러온다(MM-1). */
 export function useMinuteList(projectKey: string) {
   return useResource<MinuteList>(
     ['minutes', projectKey],
@@ -520,12 +515,13 @@ export function useMinuteList(projectKey: string) {
   )
 }
 
-// 목업에서 다른 회의록을 보고 돌아와도 고친 내용이 남도록 기억해 둔다
 const mockMinuteStore = new Map<number, Minute>()
+/** 목업 모드에서 고친 회의록을 기억해 다른 회의록을 보고 돌아와도 남게 한다. */
 export function keepMockMinute(m: Minute) {
   if (!isLive()) mockMinuteStore.set(m.minuteId, m)
 }
 
+/** 회의록 상세와 최근 수정 이력 10건을 함께 불러온다. */
 async function fetchMinute(minuteId: number): Promise<MinuteView> {
   const [detail, revisions] = await Promise.all([
     api<MinuteDetail>(`/meeting-minutes/${minuteId}`),
@@ -534,7 +530,7 @@ async function fetchMinute(minuteId: number): Promise<MinuteView> {
   return { minute: toMinute(detail), history: revisions.content.map(toHistory), initialConflict: null, raw: detail }
 }
 
-/** 회의록 하나 + 수정 이력 (MM-3, MM-6) */
+/** 회의록 하나와 수정 이력을 불러온다(MM-3, MM-6). */
 export function useMinute(minuteId: number) {
   return useResource<MinuteView>(
     ['minute', minuteId],
@@ -548,7 +544,7 @@ export function useMinute(minuteId: number) {
   )
 }
 
-/** MM-8 할 일 여러 개를 작업으로. 바뀐 할 일을 돌려준다 */
+/** 회의록 할 일 여러 개를 작업으로 바꾸고 바뀐 할 일을 돌려준다(MM-8). */
 export async function convertMinuteActions(minuteId: number, actionIds: number[]) {
   const res = await api<{ actions: MinuteAction[] }>(`/meeting-minutes/${minuteId}/actions/convert-to-tasks`, {
     method: 'POST',
@@ -557,38 +553,34 @@ export async function convertMinuteActions(minuteId: number, actionIds: number[]
   return res.actions.map(toTodo)
 }
 
-/* ======================================================================
- * 주간 보고 (32-minute-report.md WR-1 ~ WR-8)
- * 2026-11-20: 한 사람 한 장 안에 진행 중 프로젝트마다 칸(한 일 · 계획 · 이슈) + 공통 메모
- * ==================================================================== */
-
+/** 주간 보고 프로젝트 칸의 한 일 · 계획 · 이슈. */
 export type ReportFields = { done: string; next: string; issues: string }
+/** 주간 보고에 붙는 작업 칩. */
 export type ReportTaskChip = { key: string; title: string; status: string; projectKey: string }
-/** 프로젝트 칸. detached = 이제 그 프로젝트에 진행 중으로 참여하지 않지만 쓴 내용이 있어 남은 칸 (제출 때 필수 아님) */
+/** 주간 보고의 프로젝트 칸. detached 는 더는 진행 중으로 참여하지 않지만 쓴 내용이 있어 남은 칸이다(제출 때 필수 아님). */
 export type ReportSectionView = { projectKey: string; projectName: string; fields: ReportFields; detached: boolean }
+/** 고를 수 있는 주 하나(주 시작일 포함). */
 export type WeekRef = ReportWeek & { weekStartOn: string }
+/** 내 그 주 주간 보고 화면 데이터: 공통 메모 · 프로젝트 칸 · 작업 칩 · 뺀 작업 · 마감. */
 export type MyWeekReport = {
   reportId: number | null
   meId: number | null
-  /** 프로젝트 밖 일 (선택) */
   note: string
   sections: ReportSectionView[]
   tasks: ReportTaskChip[]
-  /** 작업 연동에서 뺀 작업 (WR-3 의 tasks[].excluded) */
   excludedKeys: string[]
-  /** 뺀 작업 칩 ("작업 넣기"로 되돌릴 수 있는 것) */
   excluded: ReportTaskChip[]
   submitted: boolean
   editable: boolean
   dueText: string
-  /** 서버가 정한 그 주 마감 (공통코드 WEEKLY_REPORT_POLICY 를 반영한 dueAt). 목업은 없음 */
   deadline?: string
 }
+/** 지난 주 보고: "지난 주 복사" 때 칸마다 덮어쓸 값과 지난 주 코멘트. */
 export type LastWeek = {
-  /** "지난 주 복사" 때 칸마다 덮어쓸 값 (프로젝트 키 → 지난 주 계획을 이번 주 한 일로) */
   copy: Record<string, Partial<ReportFields>>
   comment: { author: string; confirmed: boolean; body: string } | null
 }
+/** 주간 보고에 보이는 GitHub 활동(저장소 · 브랜치별 커밋과 합계). */
 export type GithubActivity = {
   fetchedAgo: string
   rows: { repo: string; branch: string; commits: number; add: number; del: number; projectKey: string | null }[]
@@ -596,9 +588,9 @@ export type GithubActivity = {
   mergeCount: number
 }
 
-/** ReportTaskResponse (ReportTaskKind: DONE · IN_PROGRESS) */
+/** 주간 보고 작업 응답(ReportTaskResponse). */
 type ReportTask = { task: TaskRef; projectKey: string; kind: 'DONE' | 'IN_PROGRESS'; excluded: boolean; note: string | null }
-/** ReportDetailResponse — 저장한 적 없는 주는 reportId 가 null 인 빈 초안 */
+/** 주간 보고 상세 응답(ReportDetailResponse). 저장한 적 없는 주는 reportId 가 null 인 빈 초안이다. */
 type ReportDetail = {
   reportId: number | null
   member: MemberRef
@@ -617,10 +609,9 @@ type ReportDetail = {
   hiddenTaskCount: number
   updatedAt: string | null
   editable: boolean
-  /** confirmBlockedReason: 확인 권한은 있지만 지금 확인할 수 없는 이유 (자기 보고 등) */
   permissions: { edit: boolean; confirm: boolean; comment: boolean; confirmBlockedReason: string | null }
 }
-/** ReportSectionResponse */
+/** 주간 보고 프로젝트 칸 응답(ReportSectionResponse). */
 type ReportSectionDto = {
   project: { projectKey: string; name: string }
   doneText: string | null
@@ -628,7 +619,7 @@ type ReportSectionDto = {
   issueText: string | null
   detached: boolean
 }
-/** ReportSummaryResponse */
+/** 주간 보고 목록 한 줄 응답(ReportSummaryResponse). */
 type ReportSummary = {
   reportId: number
   member: MemberRef
@@ -641,14 +632,14 @@ type ReportSummary = {
   taskCounts: { done: number; inProgress: number }
   commentCount: number
 }
-/** ReportListResponse — week · counts · missingMembers 는 weekStartOn 으로 불렀을 때만 */
+/** 주간 보고 목록 응답. week · counts · missingMembers 는 weekStartOn 으로 불렀을 때만 온다. */
 type ReportListResponse = {
   week: { weekStartOn: string; weekEndOn: string; dueAt: string } | null
   counts: { submitted: number; late: number; missing: number } | null
   missingMembers: MemberRef[] | null
   page: PageResponse<ReportSummary>
 }
-/** GithubActivityResponse */
+/** GitHub 활동 응답(GithubActivityResponse). */
 type GithubActivityResponse = {
   weekStartOn: string
   lastFetchedAt: string | null
@@ -667,15 +658,17 @@ type GithubActivityResponse = {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+/** Date 를 UTC 기준 'YYYY-MM-DD' 로 바꾼다. */
 const isoDay = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
 
-/** KST 기준 이번 주 월요일 (UTC 자정 Date) */
+/** KST 기준 이번 주 월요일을 UTC 자정 Date 로 구한다. */
 function thisMonday() {
   const now = new Date(Date.now() + KST_MS)
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   return new Date(today - ((now.getUTCDay() + 6) % 7) * DAY_MS)
 }
 
+/** 월요일로 주 이름(몇 월 몇 주차) · 기간 · 기본 마감(다음 월요일 10:00)을 만든다. */
 function weekOf(monday: Date): WeekRef {
   const first = new Date(Date.UTC(monday.getUTCFullYear(), monday.getUTCMonth(), 1))
   const nth = Math.ceil((monday.getUTCDate() + ((first.getUTCDay() + 6) % 7)) / 7)
@@ -685,21 +678,21 @@ function weekOf(monday: Date): WeekRef {
     weekStartOn: isoDay(monday),
     label: `${monday.getUTCMonth() + 1}월 ${nth}주차`,
     range: `${md(monday)} – ${md(sunday)}`,
-    // 마감은 공통코드 WEEKLY_REPORT_POLICY 를 따른다. 주 목록은 기본값(다음 월요일 10:00)으로 그리고,
-    // 화면 머리는 내 보고(WR-2)의 dueAt 을 받으면 그 값(MyWeekReport.deadline)을 보여 준다
     deadline: `${md(due)}(월) 10:00`,
   }
 }
 
-/** 고를 수 있는 주 (오래된 주 → 이번 주). 실서버는 이번 주를 포함해 8주 */
+/** 고를 수 있는 주를 오래된 주부터 이번 주까지 돌려준다(실서버는 8주). */
 export function reportWeeks(): WeekRef[] {
   if (!isLive()) return weeks.map((w) => ({ ...w, weekStartOn: `2026-${w.range.slice(0, 2)}-${w.range.slice(3, 5)}` }))
   const monday = thisMonday()
   return Array.from({ length: 8 }, (_, i) => weekOf(new Date(monday.getTime() - (7 - i) * 7 * DAY_MS)))
 }
 
+/** 주 시작일의 한 주 전 월요일을 구한다. */
 const prevMonday = (weekStartOn: string) => isoDay(new Date(new Date(`${weekStartOn}T00:00:00Z`).getTime() - 7 * DAY_MS))
 
+/** 마감까지 남은 시간을 '마감까지 N시간/N일' 문구로 만든다. */
 function dueText(dueAt: string) {
   const left = new Date(dueAt).getTime() - Date.now()
   if (left <= 0) return '마감이 지났어요'
@@ -707,12 +700,13 @@ function dueText(dueAt: string) {
   return h < 24 ? `마감까지 ${Math.max(1, h)}시간` : `마감까지 ${Math.floor(h / 24)}일`
 }
 
-/** dueAt(ISO) → 'MM/DD(요일) HH:mm' (KST) */
+/** 마감 ISO 시각을 KST 'MM/DD(요일) HH:mm' 로 바꾼다. */
 function deadlineText(iso: string) {
   const d = kst(iso)
   return `${md(d)}(${WEEKDAY[d.getUTCDay()]}) ${hm(d)}`
 }
 
+/** 주간 보고 작업 응답을 작업 칩으로 바꾼다. */
 const toChip = (t: ReportTask): ReportTaskChip => ({
   key: t.task.taskKey,
   title: t.task.title,
@@ -720,6 +714,7 @@ const toChip = (t: ReportTask): ReportTaskChip => ({
   projectKey: t.projectKey,
 })
 
+/** 주간 보고 칸 응답을 화면용 칸으로 바꾼다. */
 const toSection = (x: ReportSectionDto): ReportSectionView => ({
   projectKey: x.project.projectKey,
   projectName: x.project.name,
@@ -727,6 +722,7 @@ const toSection = (x: ReportSectionDto): ReportSectionView => ({
   detached: x.detached,
 })
 
+/** 주간 보고 상세 응답을 내 보고 화면 데이터로 바꾼다(뺀 작업은 따로 모은다). */
 const toMyReport = (r: ReportDetail): MyWeekReport => ({
   reportId: r.reportId,
   meId: r.member.memberId,
@@ -741,13 +737,13 @@ const toMyReport = (r: ReportDetail): MyWeekReport => ({
   deadline: deadlineText(r.dueAt),
 })
 
-// 목업에서 주를 옮겼다 돌아와도 쓰던 내용이 남도록 기억해 둔다
 const mockReportStore = new Map<string, MyWeekReport>()
+/** 목업 모드에서 쓰던 보고를 기억해 주를 옮겼다 돌아와도 남게 한다. */
 export function keepMockReport(weekStartOn: string, r: MyWeekReport) {
   if (!isLive()) mockReportStore.set(weekStartOn, r)
 }
 
-/** 내 그 주 보고 (WR-2). 저장한 적 없으면 빈 초안 + 작업 자동 채움 */
+/** 내 그 주 보고를 불러온다(WR-2). 저장한 적 없으면 빈 초안에 작업이 자동으로 채워져 온다. */
 export function useMyReport(weekStartOn: string, isCurrent: boolean) {
   return useResource<MyWeekReport>(
     ['my-report', weekStartOn],
@@ -769,12 +765,7 @@ export function useMyReport(weekStartOn: string, isCurrent: boolean) {
   )
 }
 
-/**
- * WR-3 자동 저장 (PUT /weekly-reports/me/{weekStartOn}).
- * 서버는 보낸 작업만 조정하고, 안 보낸 작업은 앞서 저장한 조정을 그대로 둔다 (WeeklyReportService.adjust).
- * 그래서 뺀 작업은 excluded: true, 되돌린 작업(includedKeys)은 excluded: false 로 보낸다.
- * 자동 채우기 대상이 아닌 작업 키는 P238 이라 서버가 준 목록 안의 키만 보낸다.
- */
+/** 내 주간 보고를 자동 저장한다(WR-3). 서버는 보낸 작업만 조정하므로 뺀 작업은 excluded: true, 되돌린 작업은 false 로 보낸다. */
 export async function saveMyReport(
   weekStartOn: string,
   content: Pick<MyWeekReport, 'note' | 'sections'>,
@@ -785,7 +776,6 @@ export async function saveMyReport(
     method: 'PUT',
     body: {
       commonNote: content.note,
-      // 칸은 서버가 진행 중 프로젝트에 맞춰 만든다. 화면에 있는 칸만 보낸다 (없는 칸이면 P243)
       sections: content.sections.map((x) => ({
         projectKey: x.projectKey,
         doneText: x.fields.done,
@@ -801,7 +791,7 @@ export async function saveMyReport(
   return toMyReport(r)
 }
 
-/** WR-5 제출 (PATCH /weekly-reports/{id} { status: SUBMITTED }). 아직 한 번도 저장하지 않았으면 먼저 WR-3 으로 만든다 */
+/** 내 보고를 저장한 뒤 제출 상태로 바꾼다(WR-5). */
 export async function submitMyReport(weekStartOn: string, report: MyWeekReport) {
   const saved = await saveMyReport(weekStartOn, report, report.excludedKeys)
   const id = saved.reportId ?? report.reportId
@@ -809,13 +799,12 @@ export async function submitMyReport(weekStartOn: string, report: MyWeekReport) 
   return toMyReport(await api<ReportDetail>(`/weekly-reports/${id}`, { method: 'PATCH', body: { status: 'SUBMITTED' } }))
 }
 
-/** 그 주 제출 현황 (WR-1 ?weekStartOn=) */
+/** 그 주 구성원 제출 현황을 불러온다(WR-1). 페이지를 끝까지 받아 미제출 명단과 합친다. */
 export function useWeekSubmissions(weekStartOn: string) {
   return useResource<Submission[]>(
     ['report-submissions', weekStartOn],
     () => submissions,
     async () => {
-      // 제출 현황은 한 화면에 모두 있어야 한다(미제출 명단과 맞춰 본다) → 페이지를 끝까지 돌며 받는다 (정책 ERP-P32 의 예외)
       const res = await api<ReportListResponse>('/weekly-reports', { query: { weekStartOn, page: 0, size: 100 } })
       const reports = [...res.page.content]
       for (let page = 1, more = res.page.hasNext; more && page < 10; page++) {
@@ -826,7 +815,6 @@ export function useWeekSubmissions(weekStartOn: string) {
       const missing = res.missingMembers ?? []
       const missingIds = new Set(missing.map((m) => m.memberId))
       const done: Submission[] = reports
-        // 작성 중(DRAFT)은 본인 것만 오고, 미제출 명단에도 들어 있다
         .filter((r) => r.status !== 'DRAFT' && !missingIds.has(r.member.memberId))
         .map((r) => ({
           name: r.member.name,
@@ -840,7 +828,7 @@ export function useWeekSubmissions(weekStartOn: string) {
   )
 }
 
-/** 지난 주 보고: "지난 주 복사" 와 지난 주 코멘트 (WR-2 + CM-1 targetType=WEEKLY_REPORT) */
+/** 지난 주 보고에서 "지난 주 복사" 값(칸별 계획 → 이번 주 한 일)과 지난 주 코멘트를 불러온다. */
 export function useLastWeek(currentWeekStartOn: string) {
   return useResource<LastWeek>(
     ['report-last-week', currentWeekStartOn],
@@ -850,7 +838,6 @@ export function useLastWeek(currentWeekStartOn: string) {
     }),
     async () => {
       const last = await api<ReportDetail>(`/weekly-reports/me/${prevMonday(currentWeekStartOn)}`)
-      // 지난 주 칸마다 계획을 이번 주 같은 프로젝트 칸의 한 일로 옮긴다 (32 문서 "지난 주 복사", 칸별)
       const copy: LastWeek['copy'] = {}
       for (const x of last.sections ?? []) copy[x.project.projectKey] = { done: x.planText ?? '' }
       if (last.reportId === null || last.status === 'DRAFT') return { copy, comment: null }
@@ -864,7 +851,7 @@ export function useLastWeek(currentWeekStartOn: string) {
   )
 }
 
-/** 내 GitHub 활동 (WR-6 weekStartOn + memberId) */
+/** 그 주 구성원의 GitHub 활동을 저장소 · 브랜치별로 불러온다(WR-6). 합계는 중복 셈을 피해 서버 값을 쓴다. */
 export function useGithubActivity(weekStartOn: string, memberId: number | null | undefined) {
   return useResource<GithubActivity>(
     ['report-github', weekStartOn, memberId],
@@ -904,7 +891,6 @@ export function useGithubActivity(weekStartOn: string, memberId: number | null |
             projectKey: repository.projectKey,
           }))
         }),
-        // 브랜치 합은 같은 커밋을 여러 번 셀 수 있어 합계는 서버 값을 쓴다
         totals: { c: res.totals.commitCount, add: res.totals.additions, del: res.totals.deletions },
         mergeCount: res.totals.mergeCommitCount,
       }
@@ -912,11 +898,10 @@ export function useGithubActivity(weekStartOn: string, memberId: number | null |
   )
 }
 
-/** 남의 보고 한 장 (WR-4) — 구성원별 보고에서 펼쳐 보기 · 확인 */
+/** 남의 보고 한 장(WR-4): 구성원별 보고에서 펼쳐 보고 확인 · 코멘트할 때 쓴다. */
 export type ReportView = {
   reportId: number
   author: string
-  /** 작성자 · 주 — GitHub 활동(WR-6)을 부를 때 (ERP-39) */
   memberId: number | null
   weekStartOn: string
   status: 'DRAFT' | 'SUBMITTED' | 'CONFIRMED'
@@ -927,11 +912,11 @@ export type ReportView = {
   tasks: ReportTaskChip[]
   confirmedBy: string | null
   canConfirm: boolean
-  /** 확인 권한은 있지만 막힌 이유 (자기 보고 — P245) */
   confirmBlockedReason: string | null
   canComment: boolean
 }
 
+/** 주간 보고 상세 응답을 남의 보고 화면 데이터로 바꾼다. */
 const toReportView = (r: ReportDetail): ReportView => ({
   reportId: r.reportId ?? 0,
   author: r.member.name ?? '알 수 없음',
@@ -949,11 +934,11 @@ const toReportView = (r: ReportDetail): ReportView => ({
   canComment: r.permissions.comment,
 })
 
+/** 남의 보고 한 장을 불러온다(WR-4). */
 export function useReportView(reportId: number | null) {
   return useResource<ReportView>(
     ['report-view', reportId],
     () => {
-      // 목업의 나는 김민서(11번 보고). 자기 보고는 확인을 막는다 (P245)
       const own = reportId === 11
       return {
         reportId: reportId ?? 0,
@@ -976,12 +961,12 @@ export function useReportView(reportId: number | null) {
   )
 }
 
-/** WR-5 확인 (report-review). 자기 보고는 P245 */
+/** 주간 보고를 확인 처리한다(WR-5). 자기 보고는 서버가 막는다(P245). */
 export async function confirmReport(reportId: number) {
   return toReportView(await api<ReportDetail>(`/weekly-reports/${reportId}`, { method: 'PATCH', body: { status: 'CONFIRMED' } }))
 }
 
-/** 프로젝트의 그 주 주간 보고 (WR-8) */
+/** 프로젝트 주간 보고 화면의 구성원 한 줄(WR-8). */
 export type ProjectWeekRow = {
   memberId: number
   name: string
@@ -990,8 +975,10 @@ export type ProjectWeekRow = {
   state: 'SUBMITTED' | 'LATE' | 'CONFIRMED' | 'MISSING'
   section: ReportFields | null
 }
+/** 프로젝트의 그 주 주간 보고: 대상 여부 · 구성원 줄 · 제출 개수. */
 export type ProjectWeek = { target: boolean; rows: ProjectWeekRow[]; counts: { submitted: number; late: number; missing: number } }
 
+/** 프로젝트 주간 보고 응답(WR-8). */
 type ProjectReportWeekResponse = {
   target: boolean
   counts: { submitted: number; late: number; missing: number }
@@ -1005,6 +992,7 @@ type ProjectReportWeekResponse = {
   }[]
 }
 
+/** 프로젝트의 그 주 주간 보고 현황을 불러온다(WR-8). */
 export function useProjectWeek(projectKey: string | undefined, weekStartOn: string) {
   return useResource<ProjectWeek>(
     ['project-report-week', projectKey, weekStartOn],
@@ -1036,10 +1024,10 @@ export function useProjectWeek(projectKey: string | undefined, weekStartOn: stri
   )
 }
 
-/** 프로젝트 칸 코멘트: 공통 댓글(WEEKLY_REPORT)의 본문 맨 앞에 [프로젝트 키] 를 붙여 그 칸 것으로 본다 */
+/** 프로젝트 칸 코멘트 접두어 '[프로젝트 키] ' 를 만든다. 공통 댓글 본문 맨 앞에 붙여 그 칸 것으로 본다. */
 export const sectionCommentPrefix = (projectKey: string) => `[${projectKey}] `
 
-/** WR-7 지금 새로 받기 */
+/** GitHub 활동을 지금 새로 받도록 서버에 요청한다(WR-7). */
 export async function refreshGithubActivity() {
   return api<{ queuedRepositoryCount: number; skippedRepositoryCount: number; lastFetchedAt: string | null }>(
     '/weekly-reports/github-activity/refresh',
@@ -1047,11 +1035,7 @@ export async function refreshGithubActivity() {
   )
 }
 
-/* ======================================================================
- * 자료실 (40-document-file.md D-1, D-8)
- * ==================================================================== */
-
-/** document 모듈 DocumentSummaryResponse */
+/** 자료실 자료 한 건 응답(DocumentSummaryResponse). */
 export type DocumentItem = {
   documentId: number
   categoryCode: string
@@ -1071,22 +1055,19 @@ export type DocumentItem = {
   updatedAt: string
   deletedAt: string | null
 }
-/**
- * DocumentListResponse.
- * - pinned: 같은 거르기 조건에 맞는 고정 자료 (첫 페이지에서만). page 에는 고정 안 된 자료만 온다
- * - categoryCounts: 공통코드 DOCUMENT_CATEGORY 전부(표시 순서, 0 포함). ALL 은 없다
- */
+/** 자료 목록 응답. pinned 는 첫 페이지에서만 오고 page 에는 고정 안 된 자료만, categoryCounts 는 모든 카테고리 개수다. */
 export type DocumentListResponse = {
   pinned: DocumentItem[]
   categoryCounts: Record<string, number>
   page: PageResponse<DocumentItem>
 }
 
-/** 화면 자료 + 서버의 카테고리 이름 (공통코드라 화면 기본 7개 밖의 코드도 온다) */
+/** 화면 자료에 서버의 카테고리 이름을 더한 모양(기본 7개 밖의 코드도 온다). */
 export type LibraryDocument = Omit<DocumentSummary, 'categoryCode'> & { categoryCode: string; categoryName?: string }
 
+/** 자료실 정렬 기준. */
 export type LibrarySort = '최신순' | '댓글 많은 순' | '제목순'
-/** 화면의 거르기 값 (프로젝트 · 작성자는 화면에 보이는 이름, category 는 'ALL' 또는 카테고리 코드) */
+/** 자료실 화면의 거르기 값. 프로젝트 · 작성자는 화면 이름, category 는 'ALL' 또는 카테고리 코드다. */
 export type LibraryFilter = {
   category: string
   tag: string
@@ -1094,29 +1075,29 @@ export type LibraryFilter = {
   author: string
   fileType: string
   sort: LibrarySort
-  /** 폴더 바로 안의 자료만 (null 이면 거르지 않음) */
   folderId?: number | null
 }
+/** 자료실 화면 데이터: 자료 목록 · 고정 자료 · 카테고리 탭과 개수 · 태그 · 페이지 상태. */
 export type LibraryData = {
   documents: LibraryDocument[]
-  /** 탭 (서버 순서) */
   categories: { code: string; name: string }[]
   categoryCounts: Record<string, number>
   pinnedDocs: { documentId: number; title: string; meta: string }[]
   unresolved: LibraryDocument[]
   popularTags: string[]
   options: { tags: string[]; projects: string[]; authors: string[]; types: string[] }
-  /** 목록을 어디까지 받았는지 (무한 스크롤) */
   page: number
   hasNext: boolean
 }
 
+/** 중복을 없애고 정렬한다. */
 const uniq = (xs: string[]) => [...new Set(xs)].sort()
 
-// 서버가 준 카테고리 이름 (공통코드 목록 API 는 code-manage 권한만 부를 수 있어 응답에서 기억해 둔다)
 const seenDocCategories = new Map<string, string>()
+/** 카테고리 코드를 이름으로 바꾼다. 서버 응답에서 기억한 이름을 먼저 쓴다. */
 export const documentCategoryName = (code: string) => seenDocCategories.get(code) ?? CATEGORY_NAME[code as DocumentCategory] ?? code
 
+/** 목업 자료로 자료실 화면 데이터를 만든다. */
 function mockLibrary(): LibraryData {
   return {
     documents: mockDocuments,
@@ -1136,11 +1117,11 @@ function mockLibrary(): LibraryData {
   }
 }
 
-// 거르기 칸은 이름으로 고르고 API 는 projectKey · authorId 로 받으므로, 지금까지 본 이름 → ID 를 기억해 둔다
 const seenProjects = new Map<string, string>()
 const seenAuthors = new Map<string, number>()
 const seenTypes = new Set<string>()
 
+/** 자료 응답을 화면 자료로 바꾸면서 작성자 · 프로젝트 · 카테고리 이름을 기억해 둔다. */
 const toDocument = (d: DocumentItem): LibraryDocument => {
   seenAuthors.set(d.author.name, d.author.memberId)
   if (d.project) seenProjects.set(d.project.name, d.project.projectKey)
@@ -1166,20 +1147,15 @@ const toDocument = (d: DocumentItem): LibraryDocument => {
   }
 }
 
-/**
- * 서버 정렬 (DocumentService: createdAt · updatedAt 과 commentCount 만 받는다, 모두 내림차순).
- * 백엔드에 제목 정렬이 없어 제목순은 최신순으로 받고 화면에서 다시 정렬한다 (받아 온 것 안에서만 맞다 — 끝까지 내려 받으면 전체가 맞는다).
- */
 const SORT_PARAM: Record<LibrarySort, string> = {
   최신순: 'createdAt,desc',
   '댓글 많은 순': 'commentCount,desc',
   제목순: 'createdAt,desc',
 }
 
-/** 자료실 목록 한 페이지 크기 (정책 ERP-P32 의 기본값) */
 const LIBRARY_PAGE_SIZE = 20
 
-/** 거르기 조건 → GET /documents 쿼리 (첫 페이지와 다음 페이지가 같은 조건을 쓴다) */
+/** 거르기 조건과 페이지로 GET /documents 쿼리를 만든다(첫 페이지와 다음 페이지가 같은 조건을 쓴다). */
 const libraryQuery = (f: LibraryFilter, page: number) => ({
   categoryCode: f.category === 'ALL' ? undefined : f.category,
   tag: f.tag || undefined,
@@ -1192,7 +1168,7 @@ const libraryQuery = (f: LibraryFilter, page: number) => ({
   size: LIBRARY_PAGE_SIZE,
 })
 
-/** 자료실 목록의 다음 페이지 (useLoadMore 에 넘긴다). 고정 자료는 첫 페이지에서 이미 받았다 */
+/** 자료실 목록 다음 페이지를 받아 붙이는 갱신 함수를 돌려준다(useLoadMore 용). */
 export const fetchMoreLibrary = (f: LibraryFilter, d: LibraryData) =>
   api<DocumentListResponse>('/documents', { query: libraryQuery(f, d.page + 1) }).then((list) =>
     mergeNext(d, (cur) => ({
@@ -1202,16 +1178,14 @@ export const fetchMoreLibrary = (f: LibraryFilter, d: LibraryData) =>
     })),
   )
 
-/** 자료실 목록 · 고정 자료 · 카테고리 개수 · 해결 안 된 질문 · 많이 쓰는 태그 (D-1, D-8). 목록은 첫 페이지만 받는다 */
+/** 자료실 목록 첫 페이지 · 고정 자료 · 카테고리 개수 · 해결 안 된 질문 · 많이 쓰는 태그를 불러온다(D-1, D-8). */
 export function useLibrary(f: LibraryFilter) {
   return useResource<LibraryData>(['library', f], mockLibrary, async () => {
     const filtered = f.category !== 'ALL' || !!f.tag || !!f.project || !!f.author || !!f.fileType || f.folderId != null
     const [list, unresolvedList, tags, all] = await Promise.all([
       api<DocumentListResponse>('/documents', { query: libraryQuery(f, 0) }),
-      // 해결 안 된 질문: unresolved 는 해결 표시가 되는 카테고리(공통코드 extra=Y, 기본 QNA)만 거른다
       api<DocumentListResponse>('/documents', { query: { unresolved: true, size: 5 } }),
       api<{ tag: string; count: number }[]>('/documents/tags', { query: { limit: 30 } }),
-      // 옆 칸 "고정 자료"는 거르기 없이 본 전체 고정 자료. pinned 는 목록과 같은 조건으로 걸러지므로 거르기 중이면 따로 받는다
       filtered ? api<DocumentListResponse>('/documents', { query: { size: 1 } }) : Promise.resolve(null),
     ])
     const page = list.page.content.map(toDocument)
@@ -1226,7 +1200,6 @@ export function useLibrary(f: LibraryFilter) {
         title: d.title,
         meta: [d.categoryName ?? documentCategoryName(d.categoryCode), d.fileTypes[0]?.toUpperCase()].filter(Boolean).join(' · '),
       })),
-      // 고정된 질문은 pinned 쪽에 온다
       unresolved: [...unresolvedList.pinned, ...unresolvedList.page.content].slice(0, 5).map(toDocument),
       popularTags: tags.slice(0, 10).map((t) => t.tag),
       ...pagedOf(list.page),

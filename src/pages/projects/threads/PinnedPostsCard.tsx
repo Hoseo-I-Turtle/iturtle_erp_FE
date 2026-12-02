@@ -3,6 +3,8 @@ import { Card, Chip, Empty } from '../../../components/ui'
 import type { ThreadPostView } from '../../../api/content'
 import s from '../ThreadPage.module.css'
 
+// @jemin6372
+/** 고정 글 카드가 받는 고정 글 목록 · 보일 개수 · 고른 글 · 고르기와 끌어 옮기기 동작이다. */
 type Props = {
   pinned: ThreadPostView[]
   limit: number
@@ -13,7 +15,10 @@ type Props = {
   onDragEnd: () => void
 }
 
-/** 고정 글: 끌어서 순서 바꾸기 */
+/**
+ * 고정한 글을 카드로 나열하고 끌어서 순서를 바꾸게 한다.
+ * 스레드 화면이 쓴다.
+ */
 export function PinnedPostsCard({ pinned, limit, selectedId, onSelect, onDragStart, onDrop, onDragEnd }: Props) {
   return (
     <Card className={s.pinnedCard}>

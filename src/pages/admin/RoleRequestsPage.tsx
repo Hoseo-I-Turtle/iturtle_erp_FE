@@ -8,11 +8,17 @@ import { StateBadge } from './StateBadge'
 import a from './admin.module.css'
 import s from './RoleRequestsPage.module.css'
 
+// @jemin6372 @gaeul2854
+/** 역할 신청 목록의 탭이다. 신청 상태(대기 · 승인 · 거절 · 만료)와 같다. */
 type Tab = RoleRequest['status']
 const LABEL: Record<Tab, string> = { PENDING: '대기', APPROVED: '승인', REJECTED: '거절', EXPIRED: '만료' }
 const TONE: Record<Tab, string> = { PENDING: a.warn, APPROVED: a.ok, REJECTED: a.bad, EXPIRED: a.off }
 const ME = '김민서'
 
+/**
+ * 관리 › 역할 신청 화면이다. 신청 목록을 불러와 다 받으면 본문을 그린다.
+ * 라우터(App)가 관리 메뉴에 둔다.
+ */
 export function RoleRequestsPage() {
   const res = useRoleRequests()
   return (
@@ -22,6 +28,7 @@ export function RoleRequestsPage() {
   )
 }
 
+/** 상태 탭별 역할 신청 목록을 보여 주고, 신청을 펼쳐 기한 · 사유를 적어 승인하거나 거절한다. */
 function RoleRequestsView({ data }: { data: RoleRequestsData }) {
   const [reqs, setReqs] = useState(data.requests)
   const [tab, setTab] = useState<Tab>('PENDING')
@@ -31,14 +38,12 @@ function RoleRequestsView({ data }: { data: RoleRequestsData }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // 받아 온 목록에 없는 지난 처리 건수만큼 더한다 (목업은 시안 숫자 승인 8 · 거절 1 · 만료 3)
   const count = (t: Tab) => reqs.filter((r) => r.status === t).length + data.extra[t]
   const list = reqs.filter((r) => r.status === tab)
   const recent = reqs.filter((r) => r.status !== 'PENDING')
 
   const open = (r: ReviewRequest) => {
     setOpenId(r.id)
-    // 실서버: 신청한 기한을 기본값으로 (비우면 기한 없음)
     if (isLive()) setUntil(r.expiresOn ?? '')
     setReason('')
     setError('')
@@ -67,7 +72,6 @@ function RoleRequestsView({ data }: { data: RoleRequestsData }) {
       setReason('')
       setError('')
     } catch (e) {
-      // 되돌리고 다시 열어 둔다
       setReqs(prev)
       setOpenId(r.id)
       setError(errorText(e, '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'))
@@ -123,12 +127,10 @@ function RoleRequestsView({ data }: { data: RoleRequestsData }) {
                       검토
                     </Button>
                   ) : r.own ? (
-                    // 자기 신청은 자기가 처리하지 못한다 (A013) — 다른 관리자가 한다
                     <span className={a.muted} title="자기 신청은 직접 승인 · 거절할 수 없어요">
                       내 신청 · 다른 관리자가 처리
                     </span>
                   ) : (
-                    // role-manage 는 프로젝트 신청을 보기만 한다 (승인은 그 프로젝트 관리자)
                     <span className={a.muted}>승인: {r.approverLabel}</span>
                   ))}
               </span>
