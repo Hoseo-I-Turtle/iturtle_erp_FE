@@ -11,7 +11,7 @@ import {
 } from '../../../api/storeReleases'
 import { Button, Card, Chip, Empty, Loadable, Progress, SectionHead, Select, ToggleChip } from '../../../components/ui'
 import { getDataMode } from '../../../lib/dataMode'
-import { editable, progress, releaseSelection, resolved, scopes, states, statuses, storeNames } from './checklist'
+import { appleStateLabel, editable, progress, releaseSelection, resolved, scopes, states, statuses, storeNames } from './checklist'
 import { ReleaseDialog, SourceLink, type Dialog } from './ReleaseDialog'
 import { RegisterAppDialog } from './RegisterAppDialog'
 import s from './StoreReleasesPage.module.css'
@@ -28,6 +28,27 @@ export function StoreReleasesPage() {
   return <Releases key={key} projectKey={key} />
 }
 
+// @jbkim4040
+function AppleObservation({ app }: { app: StoreApp }) {
+  return (
+    <section className={s.observation} aria-label="App Store Connect 확인 결과">
+      <div className={s.row}>
+        <strong>App Store Connect</strong>
+        <span>{appleStateLabel(app.storeState)}</span>
+      </div>
+      <div className={s.row}>
+        <span className={s.meta}>
+          {app.storeVersion ? `버전 ${app.storeVersion}` : '버전 미확인'}
+          {' · '}{app.storeBuildNumber ? `빌드 ${app.storeBuildNumber}` : '빌드 미확인'}
+        </span>
+        <small>{app.storeCheckedAt ? `마지막 확인 ${formatDate(app.storeCheckedAt)}` : '확인 기록 없음'}</small>
+      </div>
+      <small>스토어에서 마지막으로 확인한 앱 정보예요. ERP 후보의 승인과 심사 이력은 별도로 관리해요.</small>
+    </section>
+  )
+}
+
+// @jbkim4040
 function Releases({ projectKey }: { projectKey: string }) {
   const resource = useStoreReleases(projectKey)
   const policies = usePolicySources(projectKey)
@@ -81,7 +102,7 @@ function Releases({ projectKey }: { projectKey: string }) {
                   return (
                     <button type="button" aria-pressed={selected} className={s.store} key={p} onClick={() => { if (!selected) select(p) }}>
                       <span>{storeNames[p]}{candidate && <Chip tone={candidate.state === 'REJECTED' ? 'danger' : 'tint'}>{states[candidate.state]}</Chip>}</span>
-                      <small>{list.apps.filter((a) => a.platform === p).length}개 앱{candidate && ` · ${buildName(candidate)}`}</small>
+                      <small>{list.apps.filter((a) => a.platform === p).length}개 앱{candidate && ` · ERP 후보 ${buildName(candidate)}`}</small>
                     </button>
                   )
                 })}
@@ -109,6 +130,7 @@ function Releases({ projectKey }: { projectKey: string }) {
                     <span className={s.meta}>{app.repository} · {list.profiles.find((p) => p.id === app.profile)?.label ?? app.profile}</span>
                     {release && <span className={s.commit}><GitCommitHorizontal size={16} /><code>{release.commit}</code></span>}
                   </div>
+                  {app.platform === 'IOS' && <AppleObservation app={app} />}
                   {!linked && <p className={s.warning}>GitHub 앱 설치와 프로젝트 저장소 연결을 확인해야 새 후보를 등록할 수 있어요.</p>}
                   {!release && linked && <Empty>이 앱에 배포 후보가 없어요. {list.canEdit && '버전과 빌드 번호, 커밋을 등록해 점검을 시작하세요.'}</Empty>}
                 </>

@@ -2,7 +2,7 @@
 // node --experimental-strip-types --test scripts/store-releases.test.mjs
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { candidateError, editable, progress, releaseSelection, validQaRun, resolved } from '../src/pages/projects/releases/checklist.ts'
+import { appleStateLabel, candidateError, editable, progress, releaseSelection, states, validQaRun, resolved } from '../src/pages/projects/releases/checklist.ts'
 
 const required = { scope: 'REQUIRED', status: 'DONE', evidence: '서명 대조' }
 const conditional = { scope: 'CONDITIONAL', status: 'NA', evidence: '결제 기능 없음' }
@@ -22,7 +22,13 @@ test('필수·조건 항목의 증빙이 있고 차단이 없을 때만 사전 �
 
 test('승인 이후와 스토어 전송 중인 후보는 수정하지 않는다', () => {
   for (const state of ['DRAFT', 'REJECTED']) assert.equal(editable(state), true)
-  for (const state of ['APPROVED', 'STAGED', 'SUBMITTED', 'ACCEPTED', 'RELEASED']) assert.equal(editable(state), false)
+  for (const state of ['APPROVED', 'STAGED', 'SUBMITTED', 'WAITING_FOR_REVIEW', 'IN_REVIEW', 'ACCEPTED', 'RELEASED']) assert.equal(editable(state), false)
+})
+
+test('심사 제출과 대기, 실제 심사 중 상태를 구분한다', () => {
+  assert.equal(states.SUBMITTED, '심사 제출')
+  assert.equal(states.WAITING_FOR_REVIEW, '심사 대기')
+  assert.equal(states.IN_REVIEW, '심사 중')
 })
 
 test('배포 후보는 전체 커밋 해시, 플랫폼별 빌드 번호 및 버전 형식을 요구한다', () => {
@@ -56,4 +62,19 @@ test('스토어·앱·후보가 일치할 때만 상세와 승인 대상을 선�
     assert.equal(select(query).missing, true)
     assert.equal(select(query).release, undefined)
   }
+})
+
+test('App Store Connect 원본은 별도 표시하고 확인되지 않은 값은 그대로 둔다', () => {
+  assert.equal(appleStateLabel('WAITING_FOR_REVIEW'), '심사 대기')
+  assert.equal(appleStateLabel('IN_REVIEW'), '심사 중')
+  assert.equal(appleStateLabel('PENDING_DEVELOPER_RELEASE'), '개발자 출시 대기')
+  assert.equal(appleStateLabel('READY_FOR_DISTRIBUTION'), '배포 준비 완료')
+  assert.equal(appleStateLabel('FUTURE_STATE'), 'FUTURE_STATE')
+  assert.equal(appleStateLabel(null), '확인된 상태 없음')
+  assert.equal(appleStateLabel(), '확인된 상태 없음')
+  const ios = { platform: 'IOS', appId: 'example.one', storeState: 'IN_REVIEW', storeVersion: '1.3' }
+  const list = { apps: [ios], releases: [] }
+  assert.equal(releaseSelection(list, new URLSearchParams()).release, undefined)
+  const next = { ...list, releases: [{ id: 45, platform: 'IOS', appId: ios.appId, state: 'DRAFT' }] }
+  assert.equal(releaseSelection(next, new URLSearchParams()).release.state, 'DRAFT')
 })
