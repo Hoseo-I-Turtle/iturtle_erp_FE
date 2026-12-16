@@ -20,6 +20,7 @@ import { DocumentDetailPage } from './pages/library/detail/DocumentDetailPage'
 import { ProjectFilesPage } from './pages/projects/files/ProjectFilesPage'
 import { MembersPage } from './pages/members/MembersPage'
 import { ProjectListPage } from './pages/projects/ProjectListPage'
+import { StoreReleasesPage } from './pages/projects/releases/StoreReleasesPage'
 import { ProjectHomePage } from './pages/projects/ProjectHomePage'
 import { BoardPage } from './pages/projects/BoardPage'
 import { ThreadPage } from './pages/projects/ThreadPage'
@@ -52,6 +53,7 @@ import { applyLoginReturn } from './lib/loginReturn'
 
 applyLoginReturn()
 
+// @jemin6372 @gaeul2854 @jbkim4040
 const router = createBrowserRouter([
   { path: '/start', element: IS_PROD ? <Navigate to="/" replace /> : <StartPage /> },
   { path: '/login', element: <ModeGate><LoginPage /></ModeGate> },
@@ -94,6 +96,7 @@ const router = createBrowserRouter([
           { path: 'files', element: <ProjectFilesPage /> },
           { path: 'reports', element: <ProjectReportsPage /> },
           { path: 'settings', element: <ProjectSettingsPage /> },
+          { path: 'store-releases', element: <StoreReleasesPage /> },
           { path: 'linked-services', element: <ProjectLinkedServicesPage /> },
         ],
       },

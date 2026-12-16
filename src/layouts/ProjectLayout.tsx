@@ -12,6 +12,7 @@ import {
   ListChecks,
   MessageSquare,
   Plus,
+  Rocket,
   Settings,
   type LucideIcon,
   Scale,
@@ -27,6 +28,7 @@ import { TaskCreateModal } from '../pages/projects/TaskCreateModal'
 import { openMilestoneCreate } from '../api/milestones'
 import s from './layout.module.css'
 
+// @jemin6372 @gaeul2854 @jbkim4040
 const TABS: { to: string; label: string; icon: LucideIcon; action?: string; actionTo?: string; subtitle?: string; hideTabs?: boolean }[] = [
   { to: '', label: '개요', icon: House, action: '작업 만들기' },
   { to: 'board', label: '보드', icon: Kanban, action: '작업 만들기', subtitle: '보드 · 상태 흐름은 모든 프로젝트가 같아요' },
@@ -38,6 +40,7 @@ const TABS: { to: string; label: string; icon: LucideIcon; action?: string; acti
   { to: 'policies', label: '정책', icon: Scale, action: '정책 남기기', actionTo: 'policies/new', subtitle: '정책 · 정한 규칙과 그 이유 — 사람이 바뀌어도 같은 규칙을 따라요' },
   { to: 'files', label: '자료', icon: Folder, action: '자료 올리기' },
   { to: 'reports', label: '주간 보고', icon: ClipboardCheck, subtitle: '주간 보고 · 참여자가 이 프로젝트 칸에 쓴 내용' },
+  { to: 'store-releases', label: '배포 관리', icon: Rocket, subtitle: '배포 관리 · 스토어별 제출 준비와 심사 이력을 확인해요' },
   { to: 'linked-services', label: '연동 서비스', icon: Link2 },
   { to: 'settings', label: '설정', icon: Settings, subtitle: '설정 · 프로젝트 관리자만 바꿀 수 있어요' },
 ]
