@@ -12,6 +12,19 @@
   container-type: inline-size;
 }
 .page .top { gap: 16px; }
+.observation {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.observation .row:first-child > span {
+  font-weight: 600;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 .row, .links, .actions, .filters, .meta, .policy summary {
   display: flex;
   align-items: center;

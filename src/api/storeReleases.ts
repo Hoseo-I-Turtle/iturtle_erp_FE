@@ -3,7 +3,7 @@ import { api } from './client'
 import { useResource } from './useResource'
 
 export type Platform = 'ANDROID' | 'IOS'
-export type ReleaseState = 'DRAFT' | 'APPROVED' | 'STAGED' | 'SUBMITTED' | 'REJECTED' | 'ACCEPTED' | 'RELEASED'
+export type ReleaseState = 'DRAFT' | 'APPROVED' | 'STAGED' | 'SUBMITTED' | 'WAITING_FOR_REVIEW' | 'IN_REVIEW' | 'REJECTED' | 'ACCEPTED' | 'RELEASED'
 export type CheckStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'BLOCKED' | 'NA'
 export type ReleaseItem = {
   id: string
@@ -19,7 +19,14 @@ export type ReleaseItem = {
   evidence: string | null
 }
 export type ReleaseProfile = { id: string; label: string }
-export type StoreApp = { id: number; platform: Platform; appId: string; repository: string; profile: string }
+export type AppRegistration = { platform: Platform; appId: string; repository: string; profile: string }
+export type StoreApp = AppRegistration & {
+  id: number
+  storeVersion?: string | null
+  storeBuildNumber?: string | null
+  storeState?: string | null
+  storeCheckedAt?: string | null
+}
 export type Candidate = { appId: string; platform: Platform; version: string; buildNumber: string; commit: string }
 export type StoreRelease = Candidate & Pick<StoreApp, 'repository' | 'profile'> & {
   id: number
@@ -65,7 +72,7 @@ export function usePolicySources(key: string) {
   return useResource<PolicySources>(path, () => ({ revision: '', checkedAt: null, sources: [] }), () => api(path))
 }
 
-export const registerStoreApp = (key: string, app: Omit<StoreApp, 'id'>) =>
+export const registerStoreApp = (key: string, app: AppRegistration) =>
   api<StoreApp>(`${base(key)}/apps`, { method: 'POST', body: app })
 
 export const createCandidate = (key: string, candidate: Candidate) =>
